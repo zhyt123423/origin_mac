@@ -4,6 +4,8 @@
 
 本项目当前基于开源项目 **`john-athan/exodus` `v0.1.0`**（GPL-3.0-or-later，详见 [UPSTREAM.md](./UPSTREAM.md) 与 [LICENSE](./LICENSE)）进行本地构建与针对性增强。
 
+- **协作规范**：见 [AGENTS.md](./AGENTS.md) ｜ **需求与优先级**：见 [REQUIREMENTS.md](./REQUIREMENTS.md)
+
 ## 当前进展
 - **分支策略**：`main` 保持基础管理文件，`feat/integrate-exodus` 分支已完成 `exodus` 接入与本机验证。
 - **已验证能力（基于真实 2026 `.opju` 文件副本 `CPYUA 4.3683 132`）**：
