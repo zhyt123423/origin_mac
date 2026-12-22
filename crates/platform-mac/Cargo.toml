@@ -1,0 +1,17 @@
+[package]
+name = "exodus-platform-mac"
+version = "0.1.0"
+description = "macOS platform layer of Exodus: window, input, CoreGraphics and CoreText drawing of a scene"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+exodus-scene = { path = "../scene" }
+exodus-shell = { path = "../shell" }
+
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }

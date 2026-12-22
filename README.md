@@ -1,35 +1,55 @@
 # origin_mac
 
-在 macOS 上原生使用 OriginLab 项目文件（`.opj` / `.opju`）的工具/应用，目标是实现：**打开查看、本地编辑、插入 PowerPoint（PPT）查看**。
+在 macOS（Apple Silicon）上原生打开、**原位编辑保存** OriginLab 项目文件（`.opj` / `.opju`），并方便导出/插入 PowerPoint（PPT）查看。
 
-## 当前状态
-- **阶段**：项目初始化 & 需求梳理（尚未选定技术栈、尚未开始编写业务代码）
-- **GitHub 仓库**：`git@github.com:zhyt123423/origin_mac.git`（分支 `main`）
-- **协作规范**：见 [AGENTS.md](./AGENTS.md)
+本项目当前基于开源项目 **`john-athan/exodus` `v0.1.0`**（GPL-3.0-or-later，详见 [UPSTREAM.md](./UPSTREAM.md) 与 [LICENSE](./LICENSE)）进行本地构建与针对性增强。
 
-## 核心需求与分阶段路线（初步）
+## 当前进展
+- **分支策略**：`main` 保持基础管理文件，`feat/integrate-exodus` 分支已完成 `exodus` 接入与本机验证。
+- **已验证能力（基于真实 2026 `.opju` 文件副本 `CPYUA 4.3683 132`）**：
+  - ✅ 原生构建 `Exodus.app`（Rust `1.100.0`，零第三方依赖）
+  - ✅ 无改动保存逐字节 100% 一致（并自动生成 `.exodus-backup` 原文件备份）
+  - ✅ 8/8 张图表成功导出 PNG / SVG（文字保持可编辑文字）
+  - ✅ 原位编辑工作表单元格、X 轴范围与 X 轴标题并保存回 `.opju`，重新打开与 `verify`（726 个单元格）0 差异
+  - ⚠️ **实测发现的缺失项（后续重点修复）**：
+    - 图中顶部的独立标题文字（如 `D5.60`）暂未渲染出来
+    - 散点图的数据点文字标签（从文本列绑定的字母/名称标注）暂未渲染出来
+    - 尚无一键导出可编辑 `.pptx` 或 PPT 内双击回开编辑
 
-> 说明：`.opj` / `.opju` 是 OriginLab 的私有闭源格式，没有官方 macOS 完整版，一步到位复刻全部 OriginPro 功能难度很大。采用分阶段推进更稳妥，每阶段都能实际用起来：
+## 本地环境与启动方式
 
-1. **阶段 1：能打开看 + 能放进 PPT**
-   - 在 macOS 上打开并浏览 `.opj` / `.opju` 文件（目录树、工作表、矩阵、图表）
-   - 导出高清/矢量图（PNG / SVG / PDF），方便直接插入 PowerPoint
-2. **阶段 2：本地编辑**
-   - 编辑数据表格、基础计算/拟合分析、修改图表样式与坐标轴
-   - 保存修改后的项目文件（需用真实样本重点验证兼容性）
-3. **阶段 3：完善编辑能力 & PPT 深度联动**
-   - 逐步补齐常用绘图类型与分析功能
-   - 优化 PPT 工作流（如一键导出为 `.pptx` / 可编辑矢量图，或配套“回到本应用继续编辑”的联动方案）
+### 前置依赖
+- macOS 13+（当前验证环境：Apple Silicon `arm64`，macOS `27.2.1`）
+- Xcode Command Line Tools（`clang`、`iconutil`）
+- Rust `1.100.0`（见 `rust-toolchain.toml`）
 
-## 当前目录结构
-```text
-origin/
-├── AGENTS.md    # AI 资深工程师协作守则（自动生效）
-├── .gitignore   # 防止误传系统垃圾、密钥与临时文件
-└── README.md    # 项目说明书与当前进展
+### 构建 Mac 应用
+```bash
+tools/bundle.sh --no-install
+```
+构建完成后打开应用：
+```bash
+open target/bundle/Exodus.app
+```
+（也支持命令行直接批量导图：`target/release/exodus --svg <file.opju> <outdir>` 或 `--png`。）
+
+### 运行检查
+```bash
+tools/validate.sh
 ```
 
-## 待确认的关键决策（开工前）
-1. **技术路线**：是先调研/复用现有开源项目（如支持 `.opj` / `.opju` 读写的开源方案）在此基础上扩展，还是从零构建 macOS 原生界面？
-2. **“插入 PPT”的期望体验**：导出高清/矢量图手动贴入 PPT、直接导出可编辑 PPTX 图形，还是希望在 PPT 里双击就能回到 Mac 应用继续编辑？
-3. **真实样本**：手头常用的文件是新版 `.opju` 还是旧版 `.opj`，平时最常用的 3–5 种图表和分析功能是什么？
+## 目录说明
+```text
+origin/
+├── AGENTS.md       # AI 资深工程师协作守则
+├── UPSTREAM.md     # 上游 exodus 来源与精简说明
+├── LICENSE         # GPL-3.0-or-later 许可证
+├── crates/         # Rust 核心源码（12 个模块，零外部依赖）
+├── tools/          # 构建、打包与验证脚本
+├── web/            # WebAssembly 版资源与 CC BY 4.0 示例文件 example.opju
+├── assets/         # 应用图标与启动图
+├── docs/           # 技术与格式文档（含 .opju 格式逆向说明 docs/format/opju.md）
+└── local_samples/  # 本地测试样本目录（已被 .gitignore 忽略，绝不上传 GitHub）
+```
+
+> **安全提醒**：所有真实实验 `.opju` / `.opj` 文件默认被 `.gitignore` 忽略（仅公开示例 `web/example.opju` 例外）。编辑重要文件前建议先保留一份备份。

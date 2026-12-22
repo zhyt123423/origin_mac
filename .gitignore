@@ -44,4 +44,11 @@ __pycache__/
 # （如后续有脱敏的小型测试样本，可放入 tests/fixtures/ 并显式放行）
 *.opju
 *.opj
+!web/example.opju
 local_samples/
+
+# exodus 构建与工具生成目录
+/target
+/web/dist
+/.wrangler/
+.claude/worktrees/

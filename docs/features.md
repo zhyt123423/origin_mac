@@ -1,0 +1,535 @@
+# Features: what Exodus does, half does, and lacks
+
+One list of every feature, small and large, measured against Origin Pro. The areas follow
+Origin's own menus and windows. Statuses:
+
+| Status | Means |
+|---|---|
+| done | works in the app; "where" names the code, doc or test that proves it |
+| partial | some of it works; the note says what is lacking |
+| read-only | read from the file and drawn, but cannot be changed in the app |
+| missing | not there at all |
+
+Rows in **bold** matter most for the person this is built for: figures for papers, made from
+`.opju` projects, where editing a graph and saving it back into the project is the centre.
+
+## How this list is kept
+
+- Every change that adds, extends or refuses a feature updates its row in the same commit:
+  status, note, and where it is proven. A new gap seen while using the app becomes a new row.
+- Each QA round checks a sample of rows against the app (`exodus --script`, see
+  [testing.md](testing.md)) and corrects the ones that drifted.
+- "Next" below is re-ranked whenever one of its items is done.
+
+## Next
+
+The 15 missing or partial items worth most, in order.
+
+1. **Insert, edit, move and delete text labels on a graph**: done (T then click, double-click to type, bold and italic with Cmd-B and Cmd-I, drag, Backspace, plus and minus or the inspector for size; saved in files that hold a text to copy; `objects.rs`, script `y1-text-and-legend`). Open: rotation, frame and colour editing, a file with no text to copy.
+2. **Plot style editing (colour, line width, symbol, size, dash, fill)**: the first thing a reviewer asks to change; done for colour, width, dash, no line, symbol shape and size, hollow or filled (inspector Style tab, saved); open: the symbol edge and the fill of columns and bars.
+3. **Save new and deleted graph objects (a text label, a plot, a title where there is none)**: texts, legends and deleted plots are written ([saving.md](saving.md) "Structural edits"); open: adding a plot, layers, a title where there is none.
+4. **Change the plot type of an existing plot**: done (inspector Style tab).
+5. **Legend editing (entries, text, position, frame, font size)**: text, position (drag), size, delete and regenerate from the plots are done; saved where the stored position agrees with the model. Open: frame, columns, a second legend.
+6. **Export a graph from the window (PNG, SVG, PDF via the system, copy as image)**: export exists only as the command line `--svg` / `--png`; papers need a file or a paste.
+7. **Tooltips on every control whose meaning is not obvious** ("Link X", L / N designation chips, tree dots, scale segments, fit chips): the app has hover text on numbers only.
+8. ~~Axis formatting in the inspector~~: done 2026-12-07 for number format, decimals, divide by, tick label and title size, tick direction and length, opposite axis, grid lines, reverse, rescale to data and breaks (`x2-axis-format`, [format/axis.md](format/axis.md)); open: tick label font, axis colour and width, prefix and suffix.
+9. **Add or remove a plot in an existing graph (drag a column onto a graph, Layer Contents)**: a graph's plots are fixed to what the file or the plot strip gave.
+10. ~~Context menu on the graph, the tree and tabs~~: done 2026-12-07 for the tree, worksheet, sheet tabs, pane tabs, graph page, plots, axes, texts, legend and notes (`c1` to `c8` scripts, [mac-app.md](mac-app.md) "Context menus"); open: Rename, Duplicate and Delete (items 11 and the rows below), Paste on a graph page.
+11. **Rename, duplicate and delete windows and folders in the tree**: the project's structure cannot be changed at all.
+12. **Write fit results into the project (curve, report, parameters table)**: fits last for the session; a paper needs them saved with the data.
+13. ~~Scroll the grid of panes in a folder with many views~~: done 2026-12-06 (`g1-folder-grid-scrolls`).
+14. **Sort, normalize, and simple column math (Data, Column menus)**: everyday preparation before plotting; only Set Column Values exists.
+15. **Multi-peak and baseline fitting (peak analyzer)**: spectra in this field are fitted with several peaks on a baseline; one-model fits only today.
+
+## Project files (File menu)
+
+| Feature | Status | Note |
+|---|---|---|
+| Open `.opj` | done | `crates/opj`; 124 of 124 real files byte-identical round trip ([saving.md](saving.md)) |
+| Open `.opju` | done | `crates/opj/src/opju_project.rs`; [format/opju.md](format/opju.md) |
+| Open screen, Guide, Try Example | done | Open or drop a local project, or open a private copy of Urbach on Graph15. See the [workspace tour](interface.md), `welcome.rs` and `ui1-linked-source`. |
+| **Save into `.opj` / `.opju`** | partial | Save compares and verifies worksheet, supported workbook and graph edits. Unsupported changes are named before writing. See [saving.md](saving.md). |
+| **Save graph edits into the file** | partial | Axis and style fields, plots, labels and legends depend on the file. The inspector explains disabled choices. See `x1-plot-style`, `x2-axis-format`, `y1-text-and-legend` and `z1-plot-edit-opju`. |
+| Save As (same format) | done | `saveview.rs` preserves the extension and moves the desktop companions. |
+| Review and Save a Copy | done | Toolbar Save shows destination, changed state and limits. A full copy switches the document. The original remains intact. See `ui2-figure-style`, `ui5-new-graph-copy` and web checks. |
+| Acknowledge browser writes | done | `web/exodus.js` and `saveview.rs` match completed writes to their revision. Cancellation, rejected writes and rejected close keep edits pending. A changed download asks for confirmation. See [web.md](web.md). |
+| Save as the other format (`.opj` to `.opju` and back) | missing | refused by design today: no conversion |
+| Save a copy without refused changes | done | Save Partial Copy keeps every change in the original window. See `q9-copy-without-count` and `ui6-fit-and-copy`. |
+| Refusal sheet that lists what cannot be written and why | done | [saving.md](saving.md) table "Refused" |
+| Backup before first desktop overwrite | done | `<file>.exodus-backup`, script `q12-backup-note`. The web app cannot create a sibling backup. |
+| Detect external changes before a desktop overwrite | done | [Saving rules](saving.md#in-the-app). A browser handle lacks this desktop check. |
+| Ask before closing with unsaved changes | done | Includes newly imported sheets and workbooks, session work and outstanding writes. See `n1-new-workbook-saved`, `ui5-new-graph-copy` and browser tests. |
+| Edited indicator | done | The sidebar distinguishes pending edits, session changes and a save in progress. Desktop and web titles follow `App::edited`. |
+| Double-click and drag on the title strip like a title bar | partial | does what System Settings says (zoom, minimize, none) and drags the window ([mac-app.md](mac-app.md) "Title strip"); the offscreen script proves the requests (`t1-title-double-click`), not a real window: check by hand |
+| Open Recent | done | the system's list ([mac-app.md](mac-app.md)) |
+| Open by drop on the window, Finder, Dock | done | [mac-app.md](mac-app.md) "Documents" |
+| One window per file; bring an open file forward | done | [mac-app.md](mac-app.md) |
+| New empty project | missing | no File > New; the app only opens files |
+| New workbook, matrix, graph, note in a project | partial | a workbook made here (import, fit curves) and a new sheet are saved into the `.opj` / `.opju` ([format/new-windows.md](format/new-windows.md)); a new graph from columns (Plot strip) is kept beside the file; no empty book, matrix or note |
+| Append another project into this one | missing | Origin File > Append |
+| Revert to saved | missing | only Undo back past the save |
+| Project-level undo after reopen | missing | the history lasts for the session |
+| Graphs made in Exodus kept beside the project | done | `<file>.exodus-graphs` ([companion-graphs.md](companion-graphs.md)) |
+| **Graphs made in Exodus written into the `.opju`** | missing | only in the companion file ([companion-graphs.md](companion-graphs.md) "Not yet") |
+| Window layout of each folder kept between sessions | done | layout file ([layout-file.md](layout-file.md)) |
+| Project properties / description | missing | `Project::description` is read, not shown |
+| Print, Page Setup, Print Preview | missing | no print path |
+| Windows build | partial | `platform-win`: Direct2D, DirectWrite, Win32 menus and dialogs; built and linted from a Mac, never yet run on Windows hardware; gaps in [windows.md](windows.md) |
+| Single-file offline app | done | After building the site, `bun tools/web-single.mjs` creates [a local HTML file](web.md#open-a-single-html-file-offline) with the full web editor and example. The browser check starts it offline. |
+| Web build | partial | The shared workspace runs in WebAssembly and Canvas 2D with offline launch. File handles allow direct saves where supported. Other browsers download a copy. See [web.md](web.md) for export, import and session limits. |
+| Linux build | missing | `platform-*` per OS planned (ARCHITECTURE.md) |
+
+## Import and export
+
+| Feature | Status | Note |
+|---|---|---|
+| Import CSV / ASCII / TSV into a workbook | partial | File > Import or drop on desktop. Preview encodings, columns, roles, decimal and header rows across several files. New workbooks and sheets and appended columns can be saved where the file supports them. Imported date formats cannot be preserved. See `i5-import`, `ui4-paged-import` and `n1-new-workbook-saved`. |
+| Paste tab-separated values into a sheet | done | [worksheet.md](worksheet.md) "Copy and paste"; script `p4-paste-copy` |
+| Import Excel (`.xlsx`) | partial | own zip and SpreadsheetML reader, no dependencies: shared and inline strings, dates by number format, 1900 and 1904 epochs, several sheets; formulas give their cached value and the sheet says so; encrypted and ZIP64 files are refused with a reason |
+| Import Excel 97 to 2003 (`.xls`) | partial | own compound file (OLE2) and BIFF8 reader in `crates/import` (`cfb.rs`, `xls.rs`), no dependencies; same result as `.xlsx`, so the import sheet works unchanged: visible worksheets, shared strings (also split over CONTINUE records), cell strings, numbers, RK, booleans, dates by number format (1900 and 1904 epochs), formulas give their cached value and the sheet says so, merged ranges counted; Excel 5 and 95 (BIFF5) read with text taken as Latin-1; found by content (compound file magic), not only by extension; hidden, chart and macro sheets are left out and said; encrypted or password-protected files, BIFF 2 to 4 and web pages named `.xls` are refused with a reason; errors are read as empty cells and counted; no rich text, number formats beyond the date test, or macros |
+| Excel workbook windows inside a project | missing | not handled by the reader: such a window is not shown as a workbook |
+| Origin column data filters stored in files | missing | not decoded; a filtered column shows all its rows |
+| Import other formats (`.dat`, instrument, HDF5, NetCDF, MATLAB) | partial | Delimited text in `.dat` files works. Binary instrument formats need separate readers. |
+| Import images into a matrix | missing | Origin File > Import > Image |
+| Re-import / data connectors | partial | an imported book, sheet or run of appended columns remembers its file, size, modification time and import settings in the layout file; the window looks at them when Exodus becomes the active app again and after events (never on a clock, so an idle window stays asleep) and, when one changed, shows a bar "<file> changed on disk" with Re-import and Dismiss; also Re-import from and Show Source in the book, tab and sheet tab menus; the same import code writes the new data into the columns the import made (names, designations, formats kept; new columns appended, missing ones left empty with a note, masks past the new rows dropped), one Undo step; a missing file says so; no web (no paths), no folders or Data Connector dialog; script `i6-reimport` |
+| Export a book or sheet as CSV / ASCII | missing | Copy gives TSV, no file |
+| **Export a graph as PNG from the window** | done | Toolbar Export or Cmd-E shows the page preview, print size, pixel dimensions, smallest text and drawing warnings. PNG defaults to 114 mm at 600 dpi. See `e1-export-graph`, `ui2-figure-style` and the light and dark browser exports. |
+| **Export a graph as SVG from the window** | done | same sheet; width and height in mm, text stays text (`crates/plot/src/svg.rs`) |
+| **Export a graph as PDF / EPS** | partial | PDF and TIFF through CoreGraphics and ImageIO, fonts embedded; no EPS (skip) |
+| Export at a chosen size, DPI, transparent background | partial | journal widths 85, 114, 174 mm or custom, with pixel size and smallest text in pt; the page is always white, no transparent background; TIFF is uncompressed |
+| Copy Graph to the pasteboard | done | Edit > Copy Graph (Cmd-Shift-C): PDF and PNG |
+| Batch export of every graph | partial | `--svg` / `--png` export every graph of a project from the shell, no UI |
+| **Copy a graph as an image (Copy Page)** | done | Copy Graph (menu bar, graph page menu, tree row menu) |
+| Paste onto a graph page (text, image) | missing | no paste target on a graph; the page menu has none |
+| Right-click menus of the graph: page, plot, axis, text, legend | done | `ctxmenu.rs`; scripts `c4-graph-menus`, `c5-text-legend-menus`, `c7-origin-toggle-menu`. Delete Plot is Hide Plot (the same step); no menu item for a note's Cut, Paste and Select All: notes are not editable or selectable |
+| Copy a graph as an object to paste into Word or PowerPoint | missing | |
+| Export a matrix as image or data | missing | |
+
+## Edit menu, undo, clipboard
+
+| Feature | Status | Note |
+|---|---|---|
+| Undo / Redo with named steps | done | `edit.rs` `History`; menu shows "Undo X range of 2 linked graphs" |
+| Undo of graph, sheet and fit steps on one stack | done | `edit.rs` `Command` (sheet, graph, fit parts) |
+| Undo highlight of what changed | done | 400 ms tint ([motion.md](motion.md)) |
+| Cut / Copy / Paste in text fields | done | `menus.rs` |
+| Cut / Copy / Paste of worksheet cells, rows, columns | done | [worksheet.md](worksheet.md) |
+| Copy with full precision, no locale | done | [worksheet.md](worksheet.md) |
+| Select All in a worksheet | done | `menus.rs` `Action::SelectAll` |
+| Select All objects in a graph | missing | Cmd-A is disabled in a graph |
+| Delete key on a selected graph object | missing | Backspace / Delete do nothing in a graph (`view.rs` `key`) |
+| Duplicate a window | missing | Origin Window > Duplicate |
+| Paste data onto a graph as a new plot | missing | |
+| Paste an image into a graph | missing | |
+| Find in project | partial | Cmd-F or Search covers folder, window, sheet and column names, units, comments, cells as shown, notes, graph titles, legends, texts, plot names; live filtered tree, counts, results list; matrix values and report-link cells are not searched; the index stops at 64 MB of cell text ([mac-app.md](mac-app.md) "Search"; `s1-project-search`) |
+| Find in sheet, Replace | missing | |
+| Replace in sheet | missing | |
+| Go to row | missing | |
+
+## View and window management
+
+| Feature | Status | Note |
+|---|---|---|
+| Panes: split right / below (Cmd-\\, Shift-Cmd-\\) | done | `split.rs`; [mac-app.md](mac-app.md) |
+| Tabs per pane, drag tabs between panes | done | `split.rs`, `view.rs` `Drag::Tab` |
+| Maximize a pane by double-clicking its tab | done | [folders.md](folders.md) |
+| Least pane size refused with a reason | done | script `i2-i3-splits` |
+| Move focus between panes (Cmd-Opt-arrows, Tab, Ctrl-Tab) | done | `view.rs` `key` |
+| Close tab (Cmd-W), close window | done | `menus.rs` |
+| Folders as workspaces | done | [folders.md](folders.md) |
+| First arrangement from Origin's window placement | done | `folders.rs` `arrange` |
+| Overview of open views in a folder | done | Scroll through real panes, focus one and return to the same folder and selection. Automatic grids reflow when the window changes size. Manual splits keep their proportions. See `ui3-workspace-sizes` and [folders.md](folders.md). |
+| Show or hide inspector | done | Toolbar, I or Cmd-Opt-I. On narrow screens the inspector opens over the page. Detailed editors scroll independently. |
+| Resize the project tree by hand | missing | The responsive sidebar switches to a drawer when space runs out. |
+| Hide the project tree | done | Project button. F hides and restores both panels in a focused workspace. |
+| Resize the inspector | missing | |
+| Full screen | partial | the system's green button only |
+| Light and dark appearance | done | System setting, D or the appearance control. `theme.rs` changes the workspace around the original page. |
+| Increased contrast and reduced transparency | done | Platform preferences feed `DisplayOptions` on Mac, Windows and supporting browsers. `theme.rs` tests contrast. The script commands `contrast` and `opaque` exercise both modes. |
+| Reduce Motion respected | done | [motion.md](motion.md) |
+| Sheets, context menus, warnings, search results, status message and inspector tabs fade instead of snapping | done | 100 to 180 ms, Reduce Motion gives a dissolve without slide ([mac-app.md](mac-app.md) "Motion"); script `m2-motion-overlays`; open: Origin preview toggle, tree folder rows, native tooltips |
+| Zoom a graph page: Fit Page, Zoom In / Out, pinch, Cmd-scroll | done | `menus.rs`, `interact.rs` |
+| Zoom percentage shown | done | The floating zoom control shows Fit or the current percentage. Choose it or press 0 to refit. |
+| Type a zoom percentage | missing | the percentage is a label only |
+| Zoom to 100 % (actual size) | missing | |
+| Graph page fitted to its pane by default (contain, 8 pt margin, centred, follows resizes); no inner scroll or pan at the fit | done | `Placement::fit`, `view.rs` `placement`; scripts `f1-fit-pane-and-folder-switch`, `f2-fit-touches-pane` (`fitcheck` measures page against pane in grids, a single pane and after resizes; an installed build older than aff66e3 draws margin 28 and keeps zooms) |
+| Pan a page | done | only after zooming in past the fit; at the fit scroll moves the folder grid (or nothing when it fits); zooming back to the fit or Cmd-0 centres it |
+| Status and error messages | done | `toolbar.rs` draws a dismissible message over the workspace and retains persistent notes. |
+| Dismiss a status note | done | Close control in the message, `Tool::Dismiss`. |
+| Project Report | done | Open the sidebar report or press W for grouped issues. Open a drawing report from a figure warning or Compare. See `projectreport.rs` and `ui2-figure-style`. |
+| Warnings that link to a window | done | `u6-warning-click` tests opening the correct folder and window. Ambiguous names have no arbitrary target. |
+| Warnings: copy or filter | missing | |
+| Window menu lists the open files | done | system Window menu |
+| Keyboard shortcut list and help | done | Open Guide on launch, in the sidebar or with **?**. See [keyboard reference](interface.md#move-around-a-project). |
+| Keyboard and accessibility support | partial | F6 and Tab focus workspace controls. The Mac window and browser expose textual selection summaries. Individual drawn controls lack a full accessibility tree. See `navigation.rs`, `accessibility.rs` and web checks. |
+| Scroll the grid of panes: over graphs shown whole, chrome and sheets at their end, by its bar, Option-Page Up/Down; focus kept in view | done | `gridscroll.rs`, [folders.md](folders.md) "Scrolling a folder of many windows"; script `g1-folder-grid-scrolls` |
+
+## Tooltips and discoverability
+
+| Feature | Status | Note |
+|---|---|---|
+| **Hover tooltips on controls** | partial | `Viewer::tooltip_at` covers toolbar actions, plot and source controls, many disabled choices and project rows. Some advanced editors still use short labels. |
+| **"Link X" in a graph pane header** | done | the link icon alone, accent tint when on, tooltip names what it does and its state (`draw.rs` badge, `view.rs` `tooltip_at`, `layoutfile.rs` `link-x`); script `u3-link-x-and-tree-dot-tips` |
+| Designation chips X, Y, Z, xEr, yEr, L, N | partial | work; "L" (Label) and "N" (Disregard) are not explained |
+| Sidebar markers | done | A blue dot in Overview marks a window open in another view. Amber takes precedence when a graph has a drawing issue. A ring marks a companion graph. See `sidebar.rs` and `u3-link-x-and-tree-dot-tips`. |
+| Scale segment (Linear, Log10, Ln) | partial | rarer scales (Probability, Reciprocal, Log2) appear only when the axis already has one |
+| Fit chips (Exp 1, Exp 2, Sigmoid, Power) | partial | the formula of each model is not shown on hover |
+| Weights segment ("1/σ²: no yEr column") | done | says why it is disabled |
+| Truncated project names | done | `sidebar.rs` builds the full name and folder path for the native and web tooltip. |
+| Truncated pane tab titles | done | `Viewer::tooltip_at` exposes the full window name on hover. |
+| Truncated cell text | partial | statistics have every digit on hover; grid cells do not |
+| Inspector hints ("Click a value to change it ...") | done | `draw.rs` `inspect_axis` |
+| Menu items explain why they are disabled | missing | e.g. Plot is grey with no reason |
+
+## Project Explorer (tree)
+
+| Feature | Status | Note |
+|---|---|---|
+| Tree of folders and windows | done | Graph thumbnails, type icons, names, descriptions and warning markers. A bounded cache draws small pages even for older projects without saved previews. Large unsupported rows can fall back to a graph icon. See `sidebar.rs`. |
+| Project tree on open | done | The active branch opens to the selected window. Other folders stay collapsed until requested. See `t2-folders-collapsed-on-open`. |
+| Window long name beside its short name | done | tree row label |
+| Windows of one name told apart (`Book1 #2`) | done | script `v1-names-alike` |
+| Fold folders | done | disclosure triangle |
+| Open in this pane, Cmd-click new tab, drag into a pane | done | `view.rs` `Drag::Tree` |
+| Clicking a window of another folder switches the view to that folder (a root window is shown alone) | done | `view.rs` `open_row`; script `f1-fit-pane-and-folder-switch` |
+| Graph made in Exodus marked | done | ring, tooltip ([companion-graphs.md](companion-graphs.md)) |
+| **Rename a window or folder** | missing | short name, long name |
+| **Delete a window or folder** | missing | a graph made here only goes by Undo |
+| New folder | missing | |
+| Move windows between folders (drag) | missing | |
+| Reorder windows | missing | |
+| Duplicate a window | missing | |
+| Search and filter the tree | done | Search with Cmd-F or Ctrl-F. The filter lists graphs, books and matrices, notes and reports, and graphs with warnings. See `searchview.rs`, `studio.rs` and `s1-project-search`. |
+| Sort the tree (name, kind, date) | missing | |
+| Show hidden windows / hide a window | partial | hidden windows are listed in the tree only; no hide or show command |
+| Window properties (created, modified, size, comments) | missing | |
+| Right-click menu in the tree | done | Open, Open in New Tab, Open in Split Right / Below, Show in Folder, Export Graph, Copy Graph; folders: Open, Expand / Collapse All Below (`ctxmenu.rs`, script `c1-tree-menus`). Rename, Duplicate, Delete, New Workbook Here and New Graph Here are left out until the file writer can create and remove windows |
+| Keyboard navigation of the tree | done | Focus the project list with F6 or Tab. Arrows move through visible entries. Return opens a window. See `navigation.rs`. |
+
+## Worksheet (Worksheet and Column menus)
+
+| Feature | Status | Note |
+|---|---|---|
+| Every worksheet tab | done | `sheettabs.rs` pages a long strip and offers a sheet list. Switching sheets resets the viewport. See `ui1-linked-source`, `q4-sheet-tabs` and `u1-sheet-tabs-and-headers`. |
+| Type into cells, number rules, missing value | done | [worksheet.md](worksheet.md) "Typing into a cell" |
+| Text in a numeric column needs a second Return | done | [worksheet.md](worksheet.md) |
+| Dates: show, type, paste, copy | done | `dates.rs`; scripts `a4-date-cells`, `a5-date-display` |
+| Cell formulas and links: read, recomputed | done | `links.rs`; scripts `a3-*` |
+| Report links (`cell://[Book]FitLinear1!Parameters.X.Value+Error`, `.row_label`, `C1.<stat>`) show the value from the report tree stored in the file; unresolved ones a short muted form | done | `crates/opj/src/report.rs`, `sheetview.rs` `report_link`; [worksheet.md](worksheet.md) "Report links"; scripts `a6-report-links`. Missing: back-referenced trees and peak-fit reports (24 083 of 174 177 corpus links stay muted), a hover tooltip on the cell (the inspector shows the link) |
+| Cell formulas and links: edit | missing | refused at edit time: the writer cannot change them |
+| Insert / delete rows and columns | done | context menu ([worksheet.md](worksheet.md) "Structure") |
+| Right-click menus of the worksheet: cell, column header, row number | done | Cut, Copy, Paste (the menu bar's code), Clear, Plot, Plot As (Line, Scatter, Line + Symbol, Column in one go), Set As, Statistics and Properties; scripts `c2-worksheet-menus` |
+| Right-click menu of a sheet tab | partial | Select All Cells and Copy Sheet (`c3-sheet-tab-menu`); Rename, Insert, Duplicate and Delete Sheet missing: sheets cannot be added or removed in the model |
+| Sort a column or a range from its menu | missing | no sort command exists (Next 14) |
+| Mask and unmask cells from the menu | missing | masks are read, not set (script `m1-masked-points`) |
+| Fill a range with a series or a value from the menu | missing | only Set Column Values |
+| Set designation | done | context menu, inspector |
+| Long name, units, comments | done | inspector |
+| Column parameter rows (user-defined, sparklines) | missing | `B[D2]` rows are not in the model |
+| Sparklines in headers | missing | |
+| Set Column Values (formula) | done | `formula.rs`, `valuesview.rs` |
+| Set Column Values kept in the file / auto recalculate | missing | session only; nothing recalculates by itself |
+| Column statistics in the inspector | done | `stats.rs` |
+| Selection by click, drag, header, row number, keys | done | [worksheet.md](worksheet.md) "Selection" |
+| Selected rows mark their points in graphs | done | `selection.rs` |
+| Add a sheet | missing | |
+| Rename a sheet | missing | |
+| Delete / move / duplicate a sheet | missing | |
+| Rename a column (short name) | missing | |
+| Move a column (drag, Move Left / Right) | missing | refused at save too ([saving.md](saving.md)) |
+| Swap columns | missing | |
+| Resize column width | partial | date columns are widened to fit; no drag to resize |
+| Column display format (decimals, scientific, engineering) | missing | cells show seven significant digits |
+| Column data type (Text & Numeric, Numeric, Text, Date, Time) | partial | Numeric becomes Text & Numeric on intent; no explicit choice |
+| Sort column / sort worksheet | missing | |
+| Fill with row numbers, uniform or normal random numbers | missing | doable through Set Column Values `i` only |
+| Normalize, transpose, unstack, stack, split | missing | |
+| Mask cells | partial | read from `.opj` and `.opju` (17 of 571 corpus files), shown red in the sheet, left out of the inspector statistics (counted as "Masked"), kept byte for byte on save; a mask in a form not understood is a warning and an inspector note; cannot be set or cleared in the app; rows inserted or deleted in a column with masked cells are refused at save ([format/mask.md](format/mask.md), script `m1-masked-points`) |
+| Hide columns | missing | |
+| Freeze panes | missing | |
+| Worksheet query, filter rows | missing | |
+| Matrix: show its values | read-only | `table.rs` (matrix grid not editable) |
+| Matrix: edit cells, set values, dimensions, XY mapping | missing | |
+| Matrix: convert to worksheet and back | missing | |
+| Matrix with values not decoded | partial | left empty with a warning (`17879999__TiO2 DHQ 457nm_final.opj`) |
+| Fit curve books from a fit | done | `fitting.rs` produces Curve and Residuals. Saving depends on the destination folder and workbook support. See `ui6-fit-and-copy`. |
+
+## Plotting (Plot menu)
+
+| Feature | Status | Note |
+|---|---|---|
+| Plot strip from selected columns: Line, Scatter, Line + Symbol, Column, Bar, Box | done | `plotstrip.rs`, `newgraph.rs` ([companion-graphs.md](companion-graphs.md)) |
+| Origin's default template values (page, frame, colours, symbols) | done | measured over the corpus ([companion-graphs.md](companion-graphs.md) "Defaults") |
+| Error bars from yEr / xEr | done | `newgraph.rs`, plot crate |
+| Text X as categories | done | [companion-graphs.md](companion-graphs.md) |
+| **Change the plot type of an existing plot** | done | inspector Style tab, "Plot type": line, scatter, line + symbol, column, bar, area, step (several plots at once, one undo step); saved through `set_plot_kind` and `set_plot_connect`; the style follows `restyle_for_kind`. Column and bar colour changes touch the outline only, the fill keeps its colour (the writer has no fill edit) |
+| Plot into an existing graph / layer | missing | every plot strip makes a new graph |
+| Plot each Y in its own layer / stacked panels | missing | |
+| Plot templates: save and apply "like this graph" | missing | [companion-graphs.md](companion-graphs.md) "Not yet" |
+| Plot setup dialog (pick X, Y, error columns by hand) | missing | the strip takes the selection's designations |
+| Line | done | read, drawn, made |
+| Scatter | done | read, drawn, made |
+| Line + Symbol | done | read, drawn, made |
+| Column / Bar | done | read, drawn, made |
+| Stacked column | read-only | curve type 213 (`crates/opj/src/graph.rs` `plot_kind`); positive values stack up and negative ones down, each from zero (`layout.rs` `stack_and_place`, test `stacked_columns_stack_positive_up_and_negative_down`) |
+| Area / stacked area | read-only | curve types 204, 214 |
+| Floating column, grouped bar, 100 % stacked | missing | |
+| Box chart | partial | read and made; outliers beyond the whiskers are drawn as symbols, the full data points over the box are not; whisker rule fixed at 1.5 IQR ([format/opju.md](format/opju.md)) |
+| Histogram, distribution, probability plot | missing | |
+| Violin, half box, raincloud | missing | |
+| Pie, doughnut | missing | warned "not decoded" |
+| Heatmap / image plot of a matrix | read-only | curve types 220 and 226 as `ColorMap` |
+| Contour of a matrix | partial | drawn as colour bands; contour lines and labels not drawn |
+| Contour from XYZ columns | missing | curve type 243 warned |
+| Colour scale | read-only | `ColorScale` read and drawn |
+| 3D surface, 3D scatter, 3D bars, wireframe | missing | warned, not decoded |
+| Polar | read-only | `Polar` in the model; radius axis drawn along a spoke, not as Origin's side axis |
+| Ternary | missing | warned "ternary graph; not decoded" |
+| Smith chart | missing | |
+| Waterfall, offset Y | partial | `Plot::y_offset` read; no waterfall plot type |
+| Vector XYAM / XYXY | missing | warned (`21872405` Graph2) |
+| Statistical charts (QQ, Pareto, scatter matrix) | missing | |
+| Function plot (`y = f(x)`) | read-only | `FunctionCurve`: formula computed and drawn; cannot be made or edited |
+| Hidden plots (Show unticked) | done | read, kept, listed in the graph inspector and shown again by its Show toggle |
+| Multi-panel / multi-layer graph from a template | missing | |
+| Plot a selected row range only | partial | `Plot::rows` read; strip takes whole columns |
+
+## Graph: plots and layers
+
+| Feature | Status | Note |
+|---|---|---|
+| Multi-layer graphs | read-only | layers read and drawn; layer inspector lists them |
+| Select a plot | done | Curve, legend or inspector list with miniature traces, layer and column identity. `trace.rs` links points by actual sample placement. |
+| **Plot style: colour** | done | inspector Style tab: Origin's 12 default colours, the colours the graph uses, a hex field; line and symbol colour apart for line + symbol plots; one undo step, saved through `set_plot_color` (`plotstyleview.rs`, `plotstyle.rs`; script `x1-plot-style`) |
+| Line connection types: straight, spline, B-spline, Bezier, steps, segments | read-only | read and drawn from the file (`model::Connect`, `crates/plot/src/layout.rs` `connect_run`); no way to choose one in the inspector |
+| **Plot style, line width and connection** | done | A width drag previews the change and records one undo step on release. Interrupted drags restore the starting width. The advanced style editor has typed width, dash and symbol controls. See `ui2-figure-style`, `x1-plot-style` and `z1-plot-edit-opju`. |
+| **Plot style: symbol shape, size, fill, edge** | partial | 16 shapes drawn, size stepper, Filled and Hollow (saved through `set_plot_hollow`; the inside and edge go back to automatic); edge width not editable |
+| Plot style: several plots at once, match | done | Shift-click plots (page or inspector rows), one choice reaches all; "Match others" copies style fields from the selected plot; what the file cannot hold is named, not dropped |
+| Plot: delete (Delete key) | done | the plot leaves the window; Save deletes its curve (`delete_plot`, legend lines and numbers follow) or hides it; refused with error bars, colour scale, a layer's only plot |
+| Plot: hide | done | "Hide plot" saved through `hide_plot`; refused (control off with the reason) for a layer's only plot, function plots, layers with styled points or a colour scale, graphs with fits; error bars, the first plot and legends naming plots are allowed |
+| Plot style: area fill, hatch | read-only | |
+| Per-point colours (`PointStyle`) | read-only | |
+| Colour increment / plot group | missing | |
+| **Delete a plot from a graph** | missing | Backspace does nothing |
+| **Add a plot to a graph (Layer Contents, drag a column)** | missing | [companion-graphs.md](companion-graphs.md) "Not yet" |
+| Reorder plots | missing | |
+| Show / hide a plot | done | the graph inspector lists the layer's hidden plots with a Show toggle (undoable); Hide puts a plot into the list; Save shows or hides it in the file (`show_plot`, `hide_plot`); a type change of a plot that is then hidden is not written with it |
+| **Add a plot by dragging a worksheet column onto a graph** | partial | drag a column header onto a graph pane: a plot of the layer's prevailing type in the next unused palette colour, x = the sheet's X column; one undo step; saved through `add_plot`. Several columns at once draw, but Save refuses the second added to one layer in a session (writer: "the template curve is not where the file's walk placed it") |
+| Change a plot's data columns | missing | |
+| Add / remove / move / resize a layer | missing | |
+| Layer frame size and position | read-only | |
+| Insets (small layers) | read-only | drawn as their layers |
+| Merge graphs, extract layers | missing | |
+| Linked layers (Origin's layer linking) | missing | only Exodus's own Link X across graphs |
+| **Link X ranges across graphs** | done | `layoutfile.rs` `link-x`; undo as one step |
+| Selected plot highlight | done | `draw.rs` wash along the line |
+| Select points by click, drag box, Shift / Cmd | done | `selection.rs`, `bandzoom.rs` |
+| Read a plotted measurement | done | Hover a sampled point to see its trace, row and source values. Click it for Source. See `probe.rs` and the placement tests in `figure.rs`. |
+| **Source beside a figure** | done | `sourcedock.rs` keeps the X and Y roles visible with their source row. The inspector separates stored values and display offsets. Move through rows, open the workbook to edit and return. Ambiguous references have a reason. See `ui1-linked-source` and `trace.rs`. |
+| Point labels | read-only | [format/opju.md](format/opju.md) "Point labels"; script `q15-point-labels-follow-cells` |
+| Mask points from a graph | partial | the masked points of a file are drawn red, symbols only, and left out of lines; no tool to mask or unmask a point; no "hide masked points" setting found in the files |
+| Remove bad points from a graph | missing | |
+
+## Graph: axes
+
+| Feature | Status | Note |
+|---|---|---|
+| Axis From / To | done | `edit.rs` `Field::From/To`; saved into the file ([saving.md](saving.md) "Graphs"; refused on an axis with breaks) |
+| Drag an axis end | done | `interact.rs` handles |
+| Option-drag zoom rectangle, double-click reset | done | [mac-app.md](mac-app.md) "Zoom to a rectangle" |
+| Major step, minor tick count | done | `edit.rs` |
+| Scale: Linear, Log10, Ln | done | inspector segment |
+| Scale: Log2, Probability, Reciprocal | partial | read and drawn; offered only when already set |
+| Scale: logit, offset reciprocal, custom formula | missing | |
+| **Axis title: edit text** | done | inspector field or double-click on the page; saved into the file where it has a title object for the axis ([saving.md](saving.md) "Graphs") |
+| Axis title shown when the title is a separate text label | partial | the X title of `19151575__Fig3.opju` Graph23 is a free text, so the Title field is empty though a title is drawn |
+| **Tick label font, size, colour** | partial | size done: stepper in the inspector, saved (`axisformat.rs`, script `x2-axis-format`, [format/axis.md](format/axis.md)); font and colour read-only |
+| **Axis title size, colour, offset** | partial | size done: stepper, saved where the file has the title object; colour and offset read-only |
+| **Number format: decimals, scientific, engineering, comma** | done | notation segment (decimal, scientific, engineering, 1,000, E), decimals and divide-by steppers, saved; refused with a tooltip where the labels are dates or text or the file has no factor object. Prefix and suffix are not stored |
+| Tick direction (in, out, both, none) and length | done | major and minor segments and a length stepper, drawn and saved (script `x2-axis-format`, [format/axis.md](format/axis.md)) |
+| Axis line colour and width | read-only | |
+| Opposite axes (top, right) on / off | done | Hidden / Shown segment for its line and ticks, saved; refused where the reader would then draw the axis on its other side |
+| Axis position (at zero, offset) | read-only | `AxisPosition` |
+| Tick label formula, factor | read-only | [format/opju.md](format/opju.md) tick label formula; the formulas of the opposite axis' tick labels are read and drawn too (`OppositeLabels`, `crates/model/src/formula.rs`) |
+| Axis breaks | read-only | listed in the inspector as text; drawn, with a zero-length break (from = to) as two touching segments with their own range and step, at its stored percent (`axis.rs` `AxisMap::new`, test `a_zero_length_break_gives_each_side_its_own_scale_and_step`); labels of a segment are thinned to every n-th with a gap when they would touch |
+| Add / edit an axis break | partial | add with From and To typed, remove with x; saved, refused outside the range or overlapping another; editing a break is remove and add |
+| Categorical axis labels | read-only | |
+| Date axis ticks | done | `date_step`, [worksheet.md](worksheet.md) "Dates" |
+| Grid lines (major, minor) | done | on / off, style and colour per family, drawn under the data and saved (`GridLine`; script `x2-axis-format`, [format/axis.md](format/axis.md)); polar layers draw rings and spokes (`layout.rs` "Grid: rings and spokes") |
+| Reverse an axis (From > To) | done | Reverse button swaps From and To, one undo step, saved; off on an axis with a break |
+| Rescale to data (Origin's Rescale, Ctrl-R) | done | the button sets the range to the layer's data, rounded outward (`newgraph::auto_range`); double-click still resets to the file's ranges |
+| Edit the Y axis of a second layer / right axis | partial | each layer's X and Y; right and top axes are not selectable |
+| Axis dialog keyboard flow (Return, Tab, Esc) | done | inspector hints |
+
+## Graph: text, legend, drawing objects
+
+| Feature | Status | Note |
+|---|---|---|
+| **Text labels: drawn** | read-only | `TextLabel`, rich text escapes ([format/opju.md](format/opju.md) "Text escapes") |
+| **Insert a text label** | done | T or Graph > Add Text, then a click; the field is kept inside the pane while typing; saved where the file holds a text to copy |
+| **Edit a text label's text** | done | double-click types in place, Cmd-B and Cmd-I wrap bold and italic escapes |
+| **Move a text label** | done | drag; not written for rotated texts |
+| **Delete a text label** | done | Backspace or the inspector |
+| Text font, size, colour, rotation, frame | read-only | |
+| Rich text: sub-, superscript, Greek, bold, italic | read-only | `exodus_plot::parse_rich_text`; typed escapes work in axis titles |
+| Rich text toolbar (buttons for sub/super/Greek) | missing | |
+| Symbol font and private-use characters | done | [format/opju.md](format/opju.md) |
+| LaTeX labels (`\[...\]`, LaTeX objects) | partial | `\q(...)` drawn; LaTeX objects warned, not drawn |
+| **Legend: drawn** | read-only | `Layer::legend`, samples ([format/opju.md](format/opju.md) "Legends"); one stored partly past the page edge is shown whole (the scene grows to it, test `a_legend_hanging_over_the_page_edge_grows_the_scene_to_hold_it`) |
+| **Legend: edit text, move, resize, frame** | partial | text, drag, size, delete and regenerate done; frame missing |
+| Legend: rebuild / update from plots | partial | made automatically for new graphs; not for file graphs |
+| Second legend in a layer | missing | warned "second legend not drawn" |
+| Lines, arrows, rectangles, ellipses: drawn | read-only | `Shape` |
+| Draw lines, arrows, rectangles, circles | missing | |
+| Move / resize / delete a drawn object | missing | |
+| Brackets, polygons, polylines | missing | warned, not drawn |
+| Embedded PNG pictures | read-only | [format/opju.md](format/opju.md) "Embedded PNG pictures" |
+| Embedded EMF, BMP, DIB pictures | missing | warned, not drawn |
+| Embedded worksheet tables on a graph | missing | warned, not drawn |
+| Insert an image into a graph | missing | |
+| Panel letters, date/time stamp, page title | missing | |
+| Object grouping, alignment, z-order | missing | |
+| Object properties dialog | missing | |
+| Select an object on the page | missing | only axes, plots and points can be selected (`selection.rs`) |
+
+## Graph: page, themes, templates
+
+| Feature | Status | Note |
+|---|---|---|
+| Page size | read-only | shown in the inspector |
+| Graph inspector: wrapped titles, ranges low to high ("reversed" when stored high to low), and per plot the points drawn or why none (empty column, every value missing, text column, unresolved link) | done | `draw.rs` `inspect_window`, `range_text`, `plot_points`; script `u4-inspector-graph` |
+| Worksheet grid: column wide enough for its header (up to 260 pt), header aligned with its cells, a fade and a bar when columns wait to the right | done | `view.rs` `grid_for`, `draw.rs` `grid`; scripts `u1-sheet-tabs-and-headers`, `u2-header-alignment` |
+| Change page size / orientation | missing | |
+| Page background colour | missing | page is drawn white |
+| Graph themes (apply a look to many graphs) | missing | |
+| Copy Format / Paste Format | missing | Origin's Edit > Copy Format |
+| Save as template / apply template | missing | |
+| Rename a graph, edit its long name | missing | |
+| Duplicate a graph | missing | |
+| **Graph edits persist for graphs made in Exodus** | done | written to the companion file ([companion-graphs.md](companion-graphs.md) "Load, merge, write") |
+| **Graph edits persist for the file's own graphs** | partial | axis range, scale, step, minor ticks and title are saved into the file; fits last for the session and the close question says so ([saving.md](saving.md) "Graphs") |
+
+## Analysis: mathematics and data manipulation
+
+| Feature | Status | Note |
+|---|---|---|
+| Column formula (Set Column Values) | done | `formula.rs` |
+| Simple column math (add, subtract, multiply two columns) | partial | through a formula only |
+| Normalize | missing | |
+| Interpolate / extrapolate | missing | |
+| Differentiate | missing | |
+| Integrate (area under curve) | missing | integrated area objects warned, not drawn |
+| Average multiple curves | missing | |
+| Subtract reference / straight line | missing | |
+| Translate, rescale, reduce points | missing | |
+| Data manipulation: sort, frequency count, remove duplicates | missing | |
+
+## Analysis: signal processing, peaks, baseline
+
+| Feature | Status | Note |
+|---|---|---|
+| Smoothing (Savitzky-Golay, adjacent average, FFT filter) | missing | |
+| FFT, IFFT | missing | |
+| Filtering, convolution, correlation | missing | |
+| Peak finding | missing | |
+| Baseline creation and subtraction | missing | |
+| **Peak analyzer, multi-peak fit** | missing | |
+| Peak integration | missing | |
+
+## Fitting
+
+| Feature | Status | Note |
+|---|---|---|
+| Fit a selected plot | done | fit card in the inspector (`fitview.rs`) |
+| Linear fit | done | `fitmodel.rs`; NIST StRD checked (README) |
+| Polynomial fit, chosen order | done | `ModelKind::Poly` |
+| Exponential decay 1 and 2, Gaussian, Lorentzian, Boltzmann, Power | done | `fitmodel.rs` |
+| Custom formula model with analytic Jacobian | done | `customfit.rs`, [mac-app.md](mac-app.md) "Custom fit model" |
+| Built-in function library (Origin's 200+ functions) | missing | eight models plus Custom |
+| Start values, lock a parameter | done | `fitview.rs` lock, param fields |
+| Parameter bounds (min / max) | partial | the engine has them (`Param::lower` and `upper`, `crates/fit/src/model.rs`); the fit card has no fields for them |
+| Weights: none, 1/σ² from yEr | done | weights segment |
+| Weights: statistical, direct, other | partial | in `crates/fit` (`Weighting`), not offered in the card |
+| Fit on selected points (range) | done | `fitview.rs` "Refit ... on selected points" |
+| Fit on an X range typed in | missing | |
+| Residuals graph | done | "Residuals" button |
+| Fit report | done | "Report" button; a note drawn as a report; says how many points were masked and left out |
+| Parameter confidence intervals, covariance and correlation matrices | done | in the fit report and its tooltips (`fitview.rs`) |
+| Masked points excluded from fits | done | rows masked in the x, y or (weighted) error column are left out; the report says "N points masked, excluded" (`fitting.rs` `points`, test `a_masked_point_is_left_out_of_the_fit_and_counted`) |
+| Remove a fit | done | "Remove" button, undoable |
+| Convergence badge, honest failures | done | `fitting.rs` `Status` |
+| Tooltips with every digit of a fit number | done | `fitview.rs` `draw_fit_tooltip` |
+| Confidence and prediction bands | missing | |
+| Global / shared-parameter fit over several datasets | partial | `fit_global` in `crates/fit/src/fit.rs`; the app does not use it |
+| Fit several plots in one go (batch) | missing | |
+| Fit with X errors (orthogonal distance) | missing | |
+| Implicit fit, surface fit (XYZ) | missing | |
+| Fit compare (models, datasets), AIC / F-test | missing | |
+| Recalculate fit when data change | partial | marked stale; refit by hand |
+| **Fit results saved into the project** | partial | Save checks the curve workbook separately. If the project lacks the destination folder it can refuse that book. Plotted fits and reports last for the session. See `ui6-fit-and-copy`. |
+| Fits stored in the `.opju` read back (Origin's fit reports) | partial | the report tree values are read for link cells (above); no fit object is rebuilt from them |
+| Fitting function builder / organizer | missing | the Custom chip takes one formula |
+
+## Statistics
+
+| Feature | Status | Note |
+|---|---|---|
+| Descriptive statistics of a column or range | done | inspector ([worksheet.md](worksheet.md) "Statistics") |
+| Descriptive statistics written to a sheet | missing | |
+| Statistics on rows | missing | |
+| Frequency counts, histogram data | missing | |
+| t-tests (one, two sample, paired) | missing | |
+| ANOVA (one-way, two-way, repeated) | missing | |
+| Nonparametric tests | missing | |
+| Correlation coefficients | missing | |
+| Normality tests | missing | |
+| Linear regression with stats table | partial | the linear fit report; no ANOVA table output |
+| Linear fit with a fixed intercept (through the origin) | partial | `LinearOptions::intercept` in `crates/fit/src/linear.rs`; the app's linear and polynomial models always fit the intercept |
+| Multiple linear regression (several X columns) | partial | `linear_fit` takes several columns; the app fits one X column |
+| Principal component analysis, clustering | missing | |
+| Survival analysis, ROC | missing | |
+
+## Image, gadgets, notes
+
+| Feature | Status | Note |
+|---|---|---|
+| Image windows / image processing | missing | |
+| Gadgets: Quick Fit, Integrate, Statistics, Cluster, Rise Time | missing | a QuickFit gadget in a file is not drawn |
+| Region of interest on a graph | partial | a drag box selects points; no persistent ROI |
+| Notes windows: show text | read-only | `draw.rs` `note` |
+| **Notes: edit text** | missing | |
+| Notes: scroll a long note | missing | text past the pane bottom is cut (`draw.rs` `note`) |
+| Notes: create, rename, delete | missing | |
+| Notes: rich text / HTML | missing | plain text, wrapped by measured width to the pane (`draw.rs` `note_wrap`; script `u5-note-wrap`) |
+| Layout pages (Origin's layout windows) | missing | warned and skipped (`crates/opj/src/graph.rs`) |
+
+## Scripting, batch, preferences
+
+| Feature | Status | Note |
+|---|---|---|
+| LabTalk | missing | |
+| Python / Origin C | missing | |
+| Command window | missing | |
+| Scripted offscreen UI driving (`--script`) | done | [testing.md](testing.md) (a test tool, not for users) |
+| Batch processing with templates | missing | |
+| Analysis templates / recalculate | missing | |
+| Preferences window (fonts, defaults, units) | missing | |
+| System-wide default fonts / page | missing | defaults fixed in code ([companion-graphs.md](companion-graphs.md)) |
+| Number display preferences | missing | seven significant digits fixed |
+| Input methods, dead keys, emoji in fields | done | [mac-app.md](mac-app.md) "Text input" |
+| Keyboard shortcuts customisable | missing | |
+
+## Reading fidelity (what the file shows that Exodus does not)
+
+| Feature | Status | Note |
+|---|---|---|
+| Thumbnails of every window | done | `opju_thumbs.rs`; one PNG per window, 200 px at most (the largest in the corpus is 200 x 200; the table at `PrvwOPJU` points at the same PNGs, `.opj` stores none) |
+| Origin's thumbnail where we cannot draw the graph | done | `fidelity.rs`, `originview.rs`: a graph is Faithful, Approximate (stand-ins), Incomplete (parts left out) or Unsupported (3D, pie, ternary, layout page, every plot dropped, undecoded axis scale); Unsupported shows the PNG scaled by a whole factor without smoothing, a badge "Origin preview: reason" and a tooltip with the reader's messages; script `o1-origin-preview`. Corpus (554 files, 4 109 graph windows, `examples/fidelity`): faithful 3 072 (2 173 with a thumbnail), approximate 187, incomplete 720, unsupported 130 (101 with a preview, 29 without, files with no thumbnail: `.opj` and five old `.opju`) |
+| Compare with Origin’s saved preview | done | Side-by-side or adjustable divider. `compare.rs` distinguishes the exported drawing from the saved preview, lists omissions and links to the report. Export repeats the warning. See `ui2-figure-style`, `o1-origin-preview` and browser touch checks. |
+| Decimal comma tick labels | partial | found from the version line only ([format/opju.md](format/opju.md)) |
+| Per-text font families | partial | only by `\f:Name(...)` |
+| Origin's dark-mode thumbnails | missing | stored colours used |
+| Imported `.dat` books not saved with the project | missing | warned, not drawn |
+| Sheets of old `.opj` with two sheets of one name: edit | missing | refused ([saving.md](saving.md)) |
+| Search index of `.opju`: text edits | missing | refused ([saving.md](saving.md)) |
+| String-set columns: edit | missing | refused ([saving.md](saving.md)) |

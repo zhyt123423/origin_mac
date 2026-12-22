@@ -1,0 +1,45 @@
+//! The menu bar as data lives in `exodus-shell`; this adds the AppKit selector of each action.
+
+pub use exodus_shell::menu::*;
+
+use crate::app::Action;
+
+/// The selector a menu item of `action` sends to the key window's view (nul-terminated).
+pub fn selector(action: Action) -> &'static str {
+    match action {
+        Action::Undo => "undo:\0",
+        Action::Redo => "redo:\0",
+        Action::Cut => "cut:\0",
+        Action::Copy => "copy:\0",
+        Action::Paste => "paste:\0",
+        Action::SelectAll => "selectAll:\0",
+        Action::ToggleInspector => "exodusToggleInspector:\0",
+        Action::ExportGraph => "exodusExportGraph:\0",
+        Action::CopyGraph => "exodusCopyGraph:\0",
+        Action::FitPage => "exodusFitPage:\0",
+        Action::ZoomIn => "exodusZoomIn:\0",
+        Action::ZoomOut => "exodusZoomOut:\0",
+        Action::CloseTab => "exodusCloseTab:\0",
+        Action::Plot => "exodusPlot:\0",
+        Action::Save => "exodusSave:\0",
+        Action::SaveAs => "exodusSaveAs:\0",
+        Action::AddText => "exodusAddText:\0",
+        Action::Find => "exodusFind:\0",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_action_has_its_own_selector() {
+        for a in Action::ALL {
+            assert!(selector(a).ends_with(":\0"));
+        }
+        let mut sels: Vec<&str> = Action::ALL.iter().map(|&a| selector(a)).collect();
+        sels.sort_unstable();
+        sels.dedup();
+        assert_eq!(sels.len(), Action::ALL.len());
+    }
+}

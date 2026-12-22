@@ -1,0 +1,12 @@
+[package]
+name = "exodus-fit"
+version = "0.1.0"
+description = "Numerics core of Exodus: nonlinear and linear least squares with honest failure, plus summary statistics"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true

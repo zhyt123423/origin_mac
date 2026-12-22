@@ -1,0 +1,250 @@
+# The worksheet as an editor
+
+A workbook's sheet takes typing, pasting and structure edits. People put these numbers into
+papers, so one rule comes first: a value changes only when the person typed or pasted into its
+cell, a number keeps every bit (a value shown rounded is stored exactly, and editing it shows
+every digit), and Origin's missing value stays the exact double `MISSING`.
+
+Code: the rules are pure and unit-tested in `crates/app/src/sheetedit.rs` (reading text, cell
+and structure operations, paste), `gridsel.rs` (selection, keys, paste extent) and `stats.rs`
+(column statistics). `sheetview.rs` joins them to the window: mouse, keys, inspector, context
+menu, drawing.
+
+## Typing into a cell
+
+| Input | Stored as |
+| --- | --- |
+| `1.5`, `-2`, `1e-3` | that number, read without locale |
+| `--` or nothing | missing (`MISSING`) |
+| `1,5`, `1,000.5` | refused: "decimals take a point (1.5), no thousands separators" |
+| `1e309`, `-1e-400` | refused in numeric and Text & Numeric columns: no double holds it, and storing it as text (or as 0) would hide that |
+| `peak` in a numeric column | asked first, see below |
+| `peak` in a Text & Numeric column | text |
+| anything in a Text column | the text as typed |
+
+A click selects a cell, a double-click or typing starts editing it in place. Return stores and
+moves down, Tab moves right (Shift goes back), Up and Down store and move, Esc cancels. Return on
+a selected cell starts editing it with every digit of its value. Retyping the same value (equal
+bit for bit) records nothing. The empty row after the last one takes typing too: writing there,
+or past the end of a shorter column, pads with missing values.
+
+**Text in a numeric column needs intent.** The first Return shows the reason under the cell;
+a second Return with the same text stores it and makes the column Text & Numeric, as one
+undoable step labelled "Edit B[4] (B now Text & Numeric)". Changing the text drops the question.
+Only a second Return answers the question: Tab, an arrow key, a click elsewhere, Plot, Set Column
+Values or Save never do (QA round three found Save, a click, the plot strip and Set Values storing
+it). Tab and the arrows ask again; a click elsewhere, Close Tab (Cmd-W) on the tab that shows the
+field, and switching the sheet drop the typed text and say so in a workspace message ("B[2] not
+changed: ..."), a note that stays until the next stored edit, so the second press of a double
+click or the typing into the next cell never clears it before it is seen (QA round four). Save
+and Save As stop with the field still open and say why ("Not saved: A[1] holds typed text the
+cell has not taken"). Closing the window asks first and names the cell ("B[1] holds "peak",
+not stored"): Return and Esc mean Keep Editing; only Close Without It drops the text, then the
+usual question follows if other changes are unsaved. The note about graph changes lasting for
+the session appears only when there are some. Undo Typing (Cmd-Z in the field) takes the
+question back with the text. So nothing typed is stored or lost behind the person's back. Origin's own columns are mostly Text & Numeric already; those take
+text directly.
+
+**What the file cannot hold is refused while typing**, in the writer's words, with the field left
+open: a sheet over the 2^22 rows the reader reads (`exodus_opj::blob::MAX_ROWS`; typing, paste,
+inserted rows and formulas alike), and in an `.opj` a text cell or a long name, units or comments
+with characters outside its code page (`exodus_opj::write::cell_text_refusal`,
+`label_refusal`). An `.opju` holds UTF-8. The cell size of a particular `.opj` column is still
+checked only when saving.
+
+**Cell names** are the column name and the row in brackets, `B[4]`, `E.Y2[1]`: column names may
+end in digits, so `E.Y21` could be either.
+
+**How a cell is drawn follows what it holds**, never how its text looks: numbers in figures on the
+right, text in the proportional face on the left, so the text `1.5` and the number 1.5 never look
+alike. Numbers show seven significant digits; -0 shows as `-0` (it differs from 0 bit for bit).
+The row-number column widens to the largest row number.
+
+Each stored edit is one undoable command. Graphs that plot from the sheet lay out again at once;
+a fit whose data changed is marked stale in a workspace message.
+
+## Formula and link cells
+
+Origin computes some cells when it opens a project: cell formulas (`=2*B1`) and cell links
+(`cell://[Book1]Sheet1!Y[4]`). The file stores only their text. The window reads it again on
+open (`exodus_opj::cellformula::formula_cells`) and recomputes every such cell after each
+edit, undo and redo with the reader's own evaluator (`cellformula::recompute`), in its book and
+in any other, so a link never shows a value its source no longer has. A formula the evaluator
+cannot compute shows its text, as on open; one that read a column's parameter row (`B[D2]`, not
+in the model) keeps the value read, as does one that reads such a cell. Without the parameter
+rows the evaluator refuses such a cell rather than read the row as missing: before
+2026-12-07 any edit in `22828403__Solubility Data.opju` turned Calibration C (0.2885 as read)
+and Solubility_Output D, G to L of all 55 books into missing values. Code: `links.rs`.
+
+They are drawn with a small muted triangle in their top right corner (at the left it sat against the right-aligned numbers of the column before and read as theirs). The writer cannot change them,
+so the window refuses at edit time: typing into one ("B[1] not changed: this cell is a link to
+[v5Disp7BEnv1]Sheet1!Y[4]; Exodus cannot write it"), a paste, clear or Set Column Values over
+one, and inserting or deleting rows where the writer refuses it (asked of the writer itself) or
+where they would move. Save compares them by their stored text; the file written gives their
+new values.
+
+## Report links
+
+A fit, statistics or test report sheet is a tree of results (Origin's analysis report); its cells
+and the tables that point at it are links: `cell://[Book14]FitLinear1!Parameters.Intercept.Value+Error`,
+`...!Notes.Equation.row_label`, `...!RegStats.C1.RSqCOD`, or without book and sheet
+(`cell://Notes.Description`, the sheet the cell sits in). The file stores the link text in the
+cell and the tree itself as XML (`<OriginStorage><Calculation AnalysisName="FitLinear"
+Label="Linear Fit (16/02/2023 15:55:10)">` with `Notes`, `Input`, `Parameters`, `RegStats`, ...)
+in records of its own: plain text in an `.opj`, runs in an `.opju` (`crates/opj/src/report.rs`
+has the framing). The report sheet is the one whose records hold the tree's label with its
+time stamp; a label found in no sheet or in two resolves nothing. 1 195 of the 1 246 trees of
+the public corpus find exactly one sheet, and 1 172 of those sheets are named for the analysis
+(`FitLinear1`); the rest are sheets renamed by their authors.
+
+What the grid shows (display only, the cell keeps its stored text and Save writes it back
+byte for byte; the inspector shows the link text of the selected cell):
+
+| Link ends in | Shows | Example |
+|---|---|---|
+| `.row_label` | the node's label (`Label`, else its `SubHeader0`, else its name) | `Equation`, `Intercept`, `R-Square (COD)` |
+| `.Value+Error` | value and standard error, error to two digits | `8.07 ± 0.38` |
+| a node (`Notes.Equation`, `RegStats.C1.RSqCOD`) | its text, a number to seven digits | `y = Intercept + B1*x^1`, `0.9963945` |
+
+`RegStats.SSR.row_label` (no input column) is the label of `RegStats.C1.SSR`. The cell keeps the
+triangle of a computed cell. When the file holds no tree for the sheet or no such node (a peak
+fit's report, a tree stored with back references, a deleted report) the cell shows a short
+muted form in the secondary ink, `FitLinear1 · Intercept`, never the URL. Of 174 177 report
+links in the public corpus 150 094 resolve; 24 083 are muted. Links to a cell address
+(`cell://[Book1]Sheet1!Y[4]`) are the formula cells above. Proof: scripts `a6-report-links`
+(`shown R C` logs the text, `(muted)` for the stand-in), `crates/opj/tests/report_links.rs`.
+
+## Dates
+
+A column holds dates when the file stores its numbers as dates (`.opju` blob segments of kind
+3, `exodus_opj::write::date_columns`) or a graph plots it as X on an axis labelled with dates
+(`24531040__10_haikui.opju` Book2 and Book3 A; the file's own column format is not decoded).
+Its cells are Origin's day numbers (2451544 is 2000-01-01, the fraction the time of day) and
+show as `2023/9/1`, `2023/9/1 12:30` or with seconds; a column whose dates fall in one year
+leaves the year out in the grid (`9/1 12:30`) so the time fits. When any row of a column has a time of day, every row shows it, `00:00` included (`8/31 00:00`, `8/31 00:01`); a column of whole days shows none. The inspector and the edit
+field show the whole date when it gives the value back bit for bit, else every digit. A typed
+or pasted `yyyy/m/d [hh:mm[:ss]]` is stored as its day number; a number is still a number. The
+year always has four digits (`0999/12/31`), shown and typed alike, so `23/9/1` is never read as
+the year 23. Text meant as a date that is none says why in a date's terms ("2023/2/30" is no
+date: February 2023 has 28 days; hours go from 0 to 23; seconds are typed whole; a date needs its
+year; dates take slashes), and its second Return says it makes the date column Text & Numeric;
+a paste with such a cell is refused whole. Copy gives a date column's dates as text with the
+year (`2023/8/31 00:01`), which Paste reads back to the same day numbers. The grid's columns are
+made as wide as the widest date shown. On a date axis From and To take dates the same way, and
+an Auto major step is a calendar unit that suits the range (seconds, minutes, hours, days,
+weeks, then 1, 2 or 5 times a power of ten days: an hour is ticked every 10 minutes); ticks
+between midnights show the time, the first and those at midnight with the date
+(`date_step` in `crates/plot/src/ticks.rs`). The statistics of a date column show Mean, Minimum, Maximum and Median as dates in the same format (`2023/8/31 00:01`, with the time when the column has one), SD and SE of mean as a duration of at most two units (`2 h 15 min`, `2 d 14 h`), and Sum as n/a; the tooltip still has the day number. Code: `dates.rs`, the day origin from
+`exodus_plot::civil_date`.
+
+## Finding a cell from a graph
+
+Choose a trace and **Source**, or click a sample in a focused figure. This table is a
+read-only view. It labels X and Y, keeps those columns visible and shows the original
+numbers independently of display offsets. When you select a different curve, the nearest
+available X can be on a different row. A formula, matrix plot or ambiguous source can
+prevent the app from resolving the columns. See the [example walkthrough](interface.md).
+
+Choose **Open Workbook** to select the cells in the editable sheet. The return action in
+the toolbar restores the graph and its selection. The `ui1-linked-source` regression
+covers both directions.
+
+## Sheets
+
+A multi-sheet book has a strip of tabs below the last full visible row. When the strip
+overflows, use the arrows to step through the sheets or the numbered control to choose
+one from a list. A click on a tab, a book inspector row or Ctrl-Page Up and Ctrl-Page Down
+changes the sheet, resets its viewport and selects the first cell. A book keeps the
+sheet last shown when the selection leaves it. Undo and Redo select the sheet they change.
+A book initially opens on its first sheet. See `sheettabs.rs` and `q4-sheet-tabs`.
+
+## Selection
+
+| Gesture | Selects |
+| --- | --- |
+| click, drag, Shift-click | a cell, a range |
+| header click (Shift extends) | whole columns |
+| row number click | whole rows (also marks the points in linked graphs) |
+| corner, Cmd-A | the whole sheet |
+
+A selection always names something on screen: a window opened in place of a book takes the
+book's cell selection with it, and Cut, Copy, Paste and Clear never reach a book that is not
+shown (QA round three pasted into a hidden book).
+| arrows, Home/End, Page Up/Down | moves the cell; Shift extends |
+| Cmd-arrows | to the sheet's edges |
+
+## Copy and paste
+
+Copy puts any selection on the pasteboard as tab-separated values: numbers as the shortest text
+that reads back as the same double, missing values empty. Paste reads the same format, as one
+undoable command, and selects what it wrote.
+
+| Selection | Paste |
+| --- | --- |
+| one cell | the whole block, starting there |
+| a range | allowed when the block fits inside it, or reaches only past the end of the columns |
+| refused | when it would overwrite existing cells outside the selection; the message names both sizes and how many cells |
+
+Pasting past the last row grows the sheet; past the last column adds columns (Text & Numeric if
+the block holds text there). A paste never turns a numeric column into text and never takes a
+locale number: it is refused whole, naming the first such cell, and nothing changes.
+
+## Structure
+
+The context menu (right-click or Ctrl-click on a header, a row number or a cell) inserts and
+deletes rows and columns, sets the designation (X, Y, Z, X Error, Y Error, Label, Disregard) and
+clears cells. With a column selected the inspector edits its designation, long name, units and
+comments. New columns take the next free letter that no graph still refers to, so a graph whose
+column was deleted never reattaches to unrelated data.
+
+Deleting a column a graph plots asks nothing: the message names each graph that lost its data
+("Graph2 lost the data of B (Cmd-Z brings it back)"), and undo restores the column with every
+value.
+
+## Statistics
+
+For a selected column or range the inspector shows, per column (up to three side by side): N,
+missing, mean, SD (sample, N - 1), SE of mean, minimum, maximum, sum, median. Text cells and
+missing values are counted apart, never as numbers. Sums are compensated and the variance is
+computed in two passes, so large, close values keep their digits. Values show with seven
+significant digits; hovering one shows it with every digit. Results are cached until the sheet
+changes.
+
+## Set Column Values
+
+With one column selected, the inspector's "Set Column Values..." button or the same item of the
+header's context menu replaces the column's fields with a form: a formula, the first and last
+row (empty means the first and the last row of the sheet), Apply and Cancel. Return applies,
+Tab moves between the fields, Esc closes. The formula is compiled by `exodus-expr`
+(`ColumnFormula`) as you type: a mistake shows under the field and its span is underlined in
+it. Apply writes the values through `sheetedit::set_cells`, so it is one undoable command with
+the rules of a paste, graphs that plot from the column lay out again, and Cmd-Z restores the
+old cells bit for bit.
+
+| In a formula | Means |
+| --- | --- |
+| `col(A)`, `col("Time")`, `col(2)` | that column in the same row (short name, long name, position) |
+| `col(A)[k]` | its row `k` (past the end: missing) |
+| `i` | the 1-based row number |
+| any missing, NaN or infinite result | stored as missing, shown `--` |
+
+A text cell of a Text & Numeric column reads as missing; a Text column cannot be read or
+written. A column may read itself: every row is computed before anything is written. Nothing
+recalculates by itself. The formula last applied to a column is kept in the app for the session
+(not in the project file, which has no place for it) and is in the field when the form opens
+again. Code: `formula.rs` (pure, tested), `valuesview.rs` (form, keys, drawing).
+
+## Speed
+
+A paste is read column by column straight from the pasted text (`sheetedit::Tsv`), on several
+threads for a large block, without copying the sheet; a copy writes the rows on several threads.
+Measured with `exodus --script` (release, Apple silicon): pasting 1,000,000 x 20 cells (178 MB)
+takes 0.33 s and 0.54 GB peak for the whole run (was 2.7 s and 1.6 GB; QA saw 3.4 s and 4.9 GB
+with the old binary under its harness), copying 1,000,000 x 20 cells 0.15 s (was 1.9 s). Both are
+below a second, so no progress is shown; either applies whole or not at all.
+
+Only the rows and columns on screen are drawn, however long the sheet. Measured with
+`EXODUS_UI_ONLY=sheet exodus --ui <file> <dir>` (release build, Apple silicon, 1440 x 900
+window) on a sheet of 1,000,000 rows by 20 columns, scrolling a new screenful every frame:
+building a frame takes 2.6 ms (p95 2.9 ms), drawing it offscreen at 2x 4 to 5 ms; statistics of
+a million-value column take about 35 ms once, then come from the cache.

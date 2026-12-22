@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="380" height="260" viewBox="0 0 380 260">
+<rect x="0" y="0" width="380" height="260" fill="#ffffff"/>
+<clipPath id="clip0"><rect x="60" y="20" width="117" height="180"/></clipPath>
+<g clip-path="url(#clip0)">
+<path d="M76.714 174.286L93.429 161.429L110.143 148.571L126.857 143.429L143.571 138.286L1062.857 71.429L1079.571 66.286L1096.286 68.857L1113 56L1129.714 48.286" fill="none" stroke="#6e32a0" stroke-width="1.5" stroke-linejoin="round"/>
+</g>
+<clipPath id="clip1"><rect x="55.5" y="15.5" width="126" height="189"/></clipPath>
+<g clip-path="url(#clip1)">
+<path d="M76.714 169.336L71.765 174.286L76.714 179.235L81.664 174.286Z" fill="#6e32a0"/>
+<path d="M93.429 156.479L88.479 161.429L93.429 166.378L98.378 161.429Z" fill="#6e32a0"/>
+<path d="M110.143 143.622L105.193 148.571L110.143 153.521L115.093 148.571Z" fill="#6e32a0"/>
+<path d="M126.857 138.479L121.907 143.429L126.857 148.378L131.807 143.429Z" fill="#6e32a0"/>
+<path d="M143.571 133.336L138.622 138.286L143.571 143.235L148.521 138.286Z" fill="#6e32a0"/>
+</g>
+<clipPath id="clip2"><rect x="183" y="20" width="177" height="180"/></clipPath>
+<g clip-path="url(#clip2)">
+<path d="M-1078.125 174.286L-1056 161.429L-1033.875 148.571L-1011.75 143.429L-989.625 138.286L227.25 71.429L249.375 66.286L271.5 68.857L293.625 56L315.75 48.286" fill="none" stroke="#6e32a0" stroke-width="1.5" stroke-linejoin="round"/>
+</g>
+<clipPath id="clip3"><rect x="178.5" y="15.5" width="186" height="189"/></clipPath>
+<g clip-path="url(#clip3)">
+<path d="M227.25 66.479L222.3 71.429L227.25 76.378L232.2 71.429Z" fill="#6e32a0"/>
+<path d="M249.375 61.336L244.425 66.286L249.375 71.235L254.325 66.286Z" fill="#6e32a0"/>
+<path d="M271.5 63.907L266.55 68.857L271.5 73.807L276.45 68.857Z" fill="#6e32a0"/>
+<path d="M293.625 51.05L288.675 56L293.625 60.95L298.575 56Z" fill="#6e32a0"/>
+<path d="M315.75 43.336L310.8 48.286L315.75 53.235L320.7 48.286Z" fill="#6e32a0"/>
+</g>
+<path d="M60 20L177 20M183 20L360 20M360 200L360 20" fill="none" stroke="#000000" stroke-width="1"/>
+<path d="M60 200L177 200M175 203L179 197M181 203L185 197M60 200L60 205M143.571 200L143.571 205M183 200L360 200M227.25 200L227.25 205M271.5 200L271.5 205M315.75 200L315.75 205M360 200L360 205" fill="none" stroke="#000000" stroke-width="1"/>
+<text x="60" y="208" text-anchor="middle"><tspan dy="7.5" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#000000">0</tspan></text>
+<text x="143.571" y="208" text-anchor="middle"><tspan dy="7.5" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#000000">5</tspan></text>
+<text x="227.25" y="208" text-anchor="middle"><tspan dy="7.5" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#000000">60</tspan></text>
+<text x="271.5" y="208" text-anchor="middle"><tspan dy="7.5" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#000000">62</tspan></text>
+<text x="315.75" y="208" text-anchor="middle"><tspan dy="7.5" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#000000">64</tspan></text>
+<text x="360" y="208" text-anchor="middle"><tspan dy="7.5" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#000000">66</tspan></text>
+<text x="210" y="223" text-anchor="middle"><tspan dy="9" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#000000">Step</tspan></text>
+<path d="M60 200L60 20M60 200L55 200M60 148.571L55 148.571M60 97.143L55 97.143M60 45.714L55 45.714" fill="none" stroke="#000000" stroke-width="1"/>
+<text x="52" y="200" text-anchor="end"><tspan dy="2.5" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#000000">0</tspan></text>
+<text x="52" y="148.571" text-anchor="end"><tspan dy="2.5" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#000000">2</tspan></text>
+<text x="52" y="97.143" text-anchor="end"><tspan dy="2.5" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#000000">4</tspan></text>
+<text x="52" y="45.714" text-anchor="end"><tspan dy="2.5" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#000000">6</tspan></text>
+<text x="41.5" y="110" text-anchor="middle" transform="rotate(-90 41.5 110)"><tspan dy="-3" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#000000">Level</tspan></text>
+</svg>
