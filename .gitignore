@@ -40,5 +40,8 @@ __pycache__/
 *.py[cod]
 .venv/
 
-# 提醒：如后续存放私有/大体积的真实 Origin 样本数据，可在此按目录忽略
-# local_samples/
+# 保护本地真实 Origin 实验数据，防止 git add . 误传到 GitHub
+# （如后续有脱敏的小型测试样本，可放入 tests/fixtures/ 并显式放行）
+*.opju
+*.opj
+local_samples/
