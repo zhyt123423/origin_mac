@@ -1,0 +1,44 @@
+# macOS 系统文件
+.DS_Store
+._*
+.AppleDouble
+.LSOverride
+.Spotlight-V100
+.Trashes
+
+# 密钥与本地环境变量（切勿上传到 GitHub）
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.mobileprovision
+
+# 编辑器与 IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# 日志与临时文件
+*.log
+tmp/
+temp/
+*.tmp
+*.bak
+
+# 常见构建产物与依赖目录（确定技术栈后会按需细化）
+build/
+dist/
+.build/
+DerivedData/
+target/
+node_modules/
+__pycache__/
+*.py[cod]
+.venv/
+
+# 提醒：如后续存放私有/大体积的真实 Origin 样本数据，可在此按目录忽略
+# local_samples/
