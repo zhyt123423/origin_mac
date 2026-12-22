@@ -507,6 +507,7 @@ pub fn build(src: &Source, plan: &Plan, kind: PlotKind, name: &str) -> Graph {
             style: style(kind, i),
             rows: None,
             function: None,
+            point_labels: None,
         });
     }
     let first = &plan.curves[0];

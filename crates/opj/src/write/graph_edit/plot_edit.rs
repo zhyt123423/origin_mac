@@ -719,6 +719,7 @@ impl ProjectEdit {
             style,
             rows: None,
             function: None,
+            point_labels: None,
         };
         let ci = self.graph.curve_total(wi, layer);
         self.graph

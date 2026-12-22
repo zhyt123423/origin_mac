@@ -512,6 +512,7 @@ fn write_axis(w: &mut W, a: &Axis) {
         label_color,
         title_color,
         opposite_labels,
+        opposite_title,
         grid_major,
         grid_minor,
         tick_length,
@@ -587,6 +588,21 @@ fn write_axis(w: &mut W, a: &Axis) {
             quote(title)
         ));
     }
+    if let Some(exodus_model::OppositeTitle {
+        text,
+        size,
+        color,
+        offset,
+    }) = opposite_title
+    {
+        w.line(&format!(
+            "opposite-title {} {} {} {}",
+            quote(text),
+            num(*size),
+            rgba(*color),
+            opt_num(*offset)
+        ));
+    }
     for (key, g) in [("grid-major", grid_major), ("grid-minor", grid_minor)] {
         let GridLine {
             shown,
@@ -615,6 +631,7 @@ fn write_plot(w: &mut W, p: &Plot) {
         style,
         rows,
         function,
+        point_labels,
     } = p;
     let opt_ref = |r: &Option<ColumnRef>| r.as_ref().map_or_else(|| "none".to_string(), colref);
     w.line(&format!("name {}", quote(name)));
@@ -674,11 +691,27 @@ fn write_plot(w: &mut W, p: &Plot) {
         color,
         fill,
         hollow,
+        show_label,
     } in points
     {
         // The interior is written only when the point has one of its own.
         let h = hollow.map_or_else(String::new, |h| format!(" {h}"));
         w.line(&format!("point {row} {} {}{h}", opt(*color), opt(*fill)));
+        if *show_label == Some(true) {
+            w.line(&format!("point-label-show {row}"));
+        }
+    }
+    if let Some(exodus_model::PointLabels {
+        column,
+        size,
+        per_point_only,
+    }) = point_labels
+    {
+        w.line(&format!(
+            "point-labels {} {} {per_point_only}",
+            colref(column),
+            num(*size)
+        ));
     }
     match color_map {
         None => w.line("color-map none"),
@@ -1494,6 +1527,21 @@ fn read_axis(p: &mut P) -> R<Axis> {
     } else {
         None
     };
+    let opposite_title = if p.peek() == Some("opposite-title") {
+        let mut a = p.take("opposite-title")?;
+        let text = a.string()?;
+        let size = a.num()?;
+        let color = a.rgba()?;
+        let offset = a.opt_num()?;
+        Some(a.done(exodus_model::OppositeTitle {
+            text,
+            size,
+            color,
+            offset,
+        })?)
+    } else {
+        None
+    };
     // Grid lines and the tick length came later; absent is none and the default length.
     let mut grids = [GridLine::default(); 2];
     for (g, key) in grids.iter_mut().zip(["grid-major", "grid-minor"]) {
@@ -1536,6 +1584,7 @@ fn read_axis(p: &mut P) -> R<Axis> {
         label_color,
         title_color,
         opposite_labels,
+        opposite_title,
         grid_major: grids[0],
         grid_minor: grids[1],
         tick_length,
@@ -1631,8 +1680,30 @@ fn read_plot(p: &mut P) -> R<Plot> {
             color,
             fill,
             hollow,
+            show_label: None,
         })?);
     }
+    while p.peek() == Some("point-label-show") {
+        let mut a = p.take("point-label-show")?;
+        let row = a.int::<usize>()?;
+        a.done(())?;
+        if let Some(ps) = points.iter_mut().find(|s| s.row == row) {
+            ps.show_label = Some(true);
+        }
+    }
+    let point_labels = if p.peek() == Some("point-labels") {
+        let mut a = p.take("point-labels")?;
+        let column = a.colref()?;
+        let size = a.num()?;
+        let per_point_only = a.boolean()?;
+        Some(a.done(exodus_model::PointLabels {
+            column,
+            size,
+            per_point_only,
+        })?)
+    } else {
+        None
+    };
     let opt_rgba = |a: &mut Args| -> R<Option<Rgba>> {
         if matches!(a.toks.get(a.i), Some(Tok::Word(w)) if w == "none") {
             a.i += 1;
@@ -1699,6 +1770,7 @@ fn read_plot(p: &mut P) -> R<Plot> {
         y_offset,
         rows,
         function,
+        point_labels,
         style: PlotStyle {
             color,
             line_width,
@@ -1897,6 +1969,11 @@ mod tests {
                             x: vec![-2.0, 0.5, 3.0],
                             y: vec![-2.4, 0.6, exodus_model::MISSING],
                         }),
+                        point_labels: Some(exodus_model::PointLabels {
+                            column: r("D"),
+                            size: 14.0,
+                            per_point_only: true,
+                        }),
                         style: PlotStyle {
                             color: Rgba(81, 81, 81, 255),
                             line_width: 0.5,
@@ -1912,12 +1989,14 @@ mod tests {
                                     color: Some(Rgba(1, 2, 3, 255)),
                                     fill: None,
                                     hollow: Some(true),
+                                    show_label: None,
                                 },
                                 PointStyle {
                                     row: 7,
                                     color: None,
                                     fill: Some(Rgba(4, 5, 6, 255)),
                                     hollow: None,
+                                    show_label: None,
                                 },
                             ],
                             symbol_color: Some(Rgba(0, 0, 255, 255)),

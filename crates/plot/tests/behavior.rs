@@ -522,6 +522,7 @@ fn plot_ranges_and_point_colours() {
         color: None,
         fill: Some(Rgba(200, 0, 0, 255)),
         hollow: None,
+        show_label: None,
     }];
     let l = layer(
         (40.0, 20.0, 220.0, 160.0),
@@ -548,6 +549,7 @@ fn plot_ranges_and_point_colours() {
         color: Some(Rgba(0, 0, 200, 255)),
         fill: None,
         hollow: None,
+        show_label: None,
     }];
     let l = layer(
         (40.0, 20.0, 220.0, 160.0),
@@ -735,6 +737,7 @@ fn open_symbol_edges_and_points() {
         color: None,
         fill: None,
         hollow: Some(false),
+        show_label: None,
     }];
     let l = layer(
         (0.0, 0.0, 100.0, 100.0),
@@ -959,4 +962,68 @@ fn masked_points_are_drawn_red_and_left_out_of_the_line() {
     let line = |s: &Scene| count(plot_paths(s)[0], |c| matches!(c, PathCommand::LineTo(_)));
     assert_eq!(line(&unmasked.scene), 4);
     assert_eq!(line(&out.scene), 2, "(1,2) and (4,5) are the two runs left");
+}
+
+#[test]
+fn opposite_title_and_point_labels_render() {
+    let books = book(vec![
+        col("A", Designation::X, vec![1.0, 2.0, 3.0]),
+        col("B", Designation::Y, vec![1.0, 2.0, 3.0]),
+        Column {
+            name: "C".into(),
+            designation: Designation::Label,
+            data: ColumnData::Text(vec!["Alpha".into(), "Beta".into(), "Gamma".into()]),
+            ..Column::default()
+        },
+    ]);
+    let mut x = axis(0.0, 4.0, "X Title");
+    x.opposite_title = Some(exodus_model::OppositeTitle {
+        text: "PanelTop".into(),
+        size: 20.0,
+        color: Rgba(0, 0, 0, 255),
+        offset: Some(8.0),
+    });
+    let mut p = plot(PlotKind::Scatter, "A", "B", (100, 100, 100), Symbol::Square);
+    p.point_labels = Some(exodus_model::PointLabels {
+        column: cref("C"),
+        size: 12.0,
+        per_point_only: true,
+    });
+    p.style.points = vec![PointStyle {
+        row: 1,
+        color: Some(Rgba(255, 0, 0, 255)),
+        fill: None,
+        hollow: None,
+        show_label: Some(true),
+    }];
+    let l = layer((60.0, 40.0, 200.0, 150.0), x, axis(0.0, 4.0, "Y Title"), vec![p]);
+    let s = lay(&graph(l.clone()), &books).scene;
+    let texts: Vec<(String, (u8, u8, u8))> = s
+        .items
+        .iter()
+        .filter_map(|it| match it {
+            Item::Text { runs, .. } => {
+                let text: String = runs.iter().map(|r| r.text.as_str()).collect();
+                let c = runs.first().map(|r| (r.color.r, r.color.g, r.color.b))?;
+                Some((text, c))
+            }
+            _ => None,
+        })
+        .collect();
+    assert!(texts.iter().any(|(t, _)| t == "PanelTop"), "{texts:?}");
+    assert!(texts.iter().any(|(t, c)| t == "Beta" && *c == (255, 0, 0)), "{texts:?}");
+    assert!(!texts.iter().any(|(t, _)| t == "Alpha" || t == "Gamma"), "{texts:?}");
+    let mut l_all = l;
+    l_all.plots[0].point_labels.as_mut().unwrap().per_point_only = false;
+    let s_all = lay(&graph(l_all), &books).scene;
+    let joined: String = s_all
+        .items
+        .iter()
+        .filter_map(|it| match it {
+            Item::Text { runs, .. } => Some(runs.iter().map(|r| r.text.as_str()).collect::<String>()),
+            _ => None,
+        })
+        .collect::<Vec<_>>()
+        .join("|");
+    assert!(joined.contains("Alpha") && joined.contains("Beta") && joined.contains("Gamma"), "{joined}");
 }

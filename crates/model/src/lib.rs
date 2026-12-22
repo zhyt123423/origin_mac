@@ -191,6 +191,9 @@ impl Graph {
                 {
                     f(r);
                 }
+                if let Some(pl) = &mut p.point_labels {
+                    f(&mut pl.column);
+                }
             }
             for a in [&mut l.x, &mut l.y] {
                 match &mut a.categories {
@@ -649,6 +652,9 @@ pub struct Axis {
     /// Tick labels on the opposite side as well, each a formula of the tick value (Origin's
     /// top or right labels beside the bottom or left ones). `None` for none.
     pub opposite_labels: Option<OppositeLabels>,
+    /// A title shown on the side opposite the axis when the axis's own side has one too (e.g.
+    /// Origin's top `XT` panel title above a bottom `XB` axis title). `None` for none.
+    pub opposite_title: Option<OppositeTitle>,
     /// The major grid lines (Origin's "Major Grids"), across the frame at the major ticks.
     pub grid_major: GridLine,
     /// The minor grid lines, at the minor ticks.
@@ -692,6 +698,25 @@ pub struct OppositeLabels {
     pub title: String,
 }
 
+/// Title drawn on the side opposite an axis when no [`OppositeLabels`] own it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct OppositeTitle {
+    pub text: String,
+    pub size: f64,
+    pub color: Rgba,
+    pub offset: Option<f64>,
+}
+
+/// Data point labels attached to a plot from a worksheet column (Origin Plot Details -> Label).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PointLabels {
+    pub column: ColumnRef,
+    /// Font size in points (`0` uses a sensible default).
+    pub size: f64,
+    /// When true, draw labels only for points whose [`PointStyle::show_label`] is `Some(true)`.
+    pub per_point_only: bool,
+}
+
 impl Default for Axis {
     fn default() -> Self {
         Axis {
@@ -721,6 +746,7 @@ impl Default for Axis {
             label_color: Rgba::default(),
             title_color: Rgba::default(),
             opposite_labels: None,
+            opposite_title: None,
             grid_major: GridLine::default(),
             grid_minor: GridLine::default(),
             tick_length: 0.0,
@@ -908,6 +934,8 @@ pub struct Plot {
     /// A plot of a function instead of worksheet columns (Origin's function datasets `F1`,
     /// `F2`, ...): its points are drawn and [`Plot::y`] only names the dataset (empty book).
     pub function: Option<FunctionCurve>,
+    /// Per-point text labels bound to a worksheet column (Origin's Plot Details -> Label).
+    pub point_labels: Option<PointLabels>,
 }
 
 /// A function plot's formula and the points computed from it when the file was read.
@@ -1040,6 +1068,8 @@ pub struct PointStyle {
     pub fill: Option<Rgba>,
     /// Whether the point's symbol is open; `None` keeps the plot's.
     pub hollow: Option<bool>,
+    /// Whether this special point displays its plot label (Origin's per-point label flag).
+    pub show_label: Option<bool>,
 }
 
 /// How a plot's line joins its points (Origin's "Connect" in Plot Details).

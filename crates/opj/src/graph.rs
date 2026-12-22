@@ -12,7 +12,8 @@ use crate::records::{AnnotationRec, Block2, LayerRec, Record, WindowRec};
 use exodus_model::{
     Anchor, ArrowHead, Axis, AxisBreak, AxisLine, AxisPosition, AxisSide, Categories, ColorMap,
     ColorScale, ColumnData, ColumnRef, Connect, FunctionCurve, Graph, GridLine, Hatch, Layer,
-    MISSING, Notation, OppositeLabels, Picture, Plot, PlotKind, PlotStyle, PointStyle, Polar, Rect,
+    MISSING, Notation, OppositeLabels, OppositeTitle, Picture, Plot, PlotKind, PointLabels,
+    PlotStyle, PointStyle, Polar, Rect,
     Rgba, Scale, Shape, ShapeKind, Symbol, TextFrame, TextLabel, TickDir,
 };
 
@@ -427,13 +428,43 @@ fn point_style(b: &[u8]) -> Option<(usize, PointStyle, Option<Symbol>)> {
     // width, symbol shape at 0x0E, interior at 0x0F) in 523 of 602 corpus point styles; the
     // interior is kept here and compared with the plot's when the point is attached.
     let hollow = Some(matches!(b[0x0F], 1..=7));
+    let show_label = b.get(0x148).and_then(|&x| (x & 0x10 != 0).then_some(true));
     let point = PointStyle {
         row,
         color,
         fill,
         hollow,
+        show_label,
     };
     Some((curve, point, symbol_of(b[0x0E])))
+}
+
+/// Reads Origin's curve-level plot label binding (`46 11 11 11`: `[enabled, form=32, dataset_id]`)
+/// and optional label font size (`5f 11 11 11` +0x10) from a curve's decoded data record.
+fn curve_point_labels(buf: &[u8]) -> Option<(u16, f64)> {
+    let u32_at = |p: usize| {
+        buf.get(p..p + 4)
+            .map(|x| u32::from_le_bytes([x[0], x[1], x[2], x[3]]))
+    };
+    let p = buf
+        .windows(4)
+        .position(|w| w == [0x46, 0x11, 0x11, 0x11])?;
+    if u32_at(p + 8)? != 12 {
+        return None;
+    }
+    let enabled = u32_at(p + 12)?;
+    let form = u32_at(p + 16)?;
+    let ds_id = u32_at(p + 20)?;
+    if enabled != 1 || form != 32 || ds_id == 0 || ds_id > u16::MAX as u32 {
+        return None;
+    }
+    let size = buf
+        .windows(4)
+        .position(|w| w == [0x5f, 0x11, 0x11, 0x11])
+        .and_then(|q| u32_at(q + 0x10))
+        .filter(|&s| (4..=200).contains(&s))
+        .map_or(12.0, f64::from);
+    Some((ds_id as u16, size))
 }
 
 /// Most colour levels a colour-mapped plot may have; Origin's dialog offers up to 200.
@@ -1821,12 +1852,28 @@ impl Decoder<'_> {
         };
         let mut title_rects = [None, None];
         let mut title_colours = [None, None];
+        let mut opposite_title_rects = [None, None];
+        let mut opposite_title_colours = [None, None];
         for (k, (axis, near, far)) in [(&mut x, xn, xf), (&mut y, yn, yf)].into_iter().enumerate() {
             if let Some((text, size, rect, c)) = texts.title(near).or(texts.title(far)) {
                 axis.title = text.to_string();
                 axis.title_size = size;
                 title_rects[k] = Some(rect);
                 title_colours[k] = c;
+            }
+            if texts.title(near).is_some()
+                && let Some((text, size, rect, c)) = texts.title(far)
+                && !text.trim().is_empty()
+                && !text.trim().starts_with("%(?")
+            {
+                axis.opposite_title = Some(OppositeTitle {
+                    text: text.to_string(),
+                    size,
+                    color: c.unwrap_or_default(),
+                    offset: None,
+                });
+                opposite_title_rects[k] = Some(rect);
+                opposite_title_colours[k] = c;
             }
         }
         (x.line, x.opposite) = axis_lines(&layer.axis_params[0], x.side);
@@ -1877,6 +1924,7 @@ impl Decoder<'_> {
             if far_title.is_some() && texts.title(near_title).is_none() {
                 axis.title.clear();
             }
+            axis.opposite_title = None;
             axis.opposite_labels = Some(OppositeLabels {
                 formula: text,
                 title: far_title.unwrap_or_default(),
@@ -2018,8 +2066,20 @@ impl Decoder<'_> {
             };
             (d >= 0.0).then(|| to_pt(d))
         };
+        let far_side = |s: AxisSide| match s {
+            AxisSide::Bottom => AxisSide::Top,
+            AxisSide::Top => AxisSide::Bottom,
+            AxisSide::Left => AxisSide::Right,
+            AxisSide::Right => AxisSide::Left,
+        };
         x.title_offset = gap_of(title_rects[0], x.side);
         y.title_offset = gap_of(title_rects[1], y.side);
+        if let Some(ot) = &mut x.opposite_title {
+            ot.offset = gap_of(opposite_title_rects[0], far_side(x.side));
+        }
+        if let Some(ot) = &mut y.opposite_title {
+            ot.offset = gap_of(opposite_title_rects[1], far_side(y.side));
+        }
         let frame = Rect {
             x: to_pt(l),
             y: to_pt(t_),
@@ -2121,6 +2181,7 @@ impl Decoder<'_> {
                     },
                     rows: None,
                     function: None,
+                    point_labels: None,
                 });
                 continue;
             }
@@ -2186,6 +2247,13 @@ impl Decoder<'_> {
                 (Ok(begin), Ok(end)) if end > 0 => Some((begin as usize, end as usize)),
                 _ => None,
             };
+            let point_labels = curve_point_labels(&c.data.payload).and_then(|(ds_id, size)| {
+                self.column_ref(ds_id).map(|column| PointLabels {
+                    column,
+                    size,
+                    per_point_only: false,
+                })
+            });
             let plot = Plot {
                 name,
                 kind,
@@ -2197,6 +2265,7 @@ impl Decoder<'_> {
                 style,
                 rows,
                 function: None,
+                point_labels,
             };
             if hidden {
                 hidden_plots.push((ci, plots.len(), plot));
@@ -2257,7 +2326,18 @@ impl Decoder<'_> {
                     if p.hollow == Some(st.symbol_hollow) || shape != Some(st.symbol) {
                         p.hollow = None;
                     }
-                    if p.fill.is_some() || p.color.is_some() || p.hollow.is_some() {
+                    if plots[k].point_labels.is_none() {
+                        p.show_label = None;
+                    } else if p.show_label == Some(true)
+                        && let Some(pl) = &mut plots[k].point_labels
+                    {
+                        pl.per_point_only = true;
+                    }
+                    if p.fill.is_some()
+                        || p.color.is_some()
+                        || p.hollow.is_some()
+                        || p.show_label.is_some()
+                    {
                         plots[k].style.points.push(p);
                     }
                 }
@@ -2298,6 +2378,9 @@ impl Decoder<'_> {
             let line = axis.color;
             axis.label_color = resolve(label_at, line, "tick label");
             axis.title_color = title_colours[k].unwrap_or(line);
+            if let Some(ot) = &mut axis.opposite_title {
+                ot.color = opposite_title_colours[k].unwrap_or(line);
+            }
         }
         // Text rectangles are in page units like the layer's frame; a label keeps its place
         // relative to the frame, as in Origin, whatever the axis ranges.
@@ -2381,6 +2464,9 @@ impl Decoder<'_> {
             if f != 1.0 {
                 for a in [&mut x, &mut y] {
                     a.title_size *= f;
+                    if let Some(ot) = &mut a.opposite_title {
+                        ot.size *= f;
+                    }
                     a.label_size *= f;
                     a.tick_length *= f;
                     a.grid_major.width *= f;
@@ -2404,6 +2490,9 @@ impl Decoder<'_> {
                 for p in hidden_plots.iter_mut().map(|h| &mut h.2).chain(&mut plots) {
                     p.style.line_width *= f;
                     p.style.symbol_size *= f;
+                    if let Some(pl) = &mut p.point_labels {
+                        pl.size *= f;
+                    }
                     for d in &mut p.style.dash {
                         *d *= f;
                     }
@@ -2559,6 +2648,7 @@ impl Decoder<'_> {
                 x,
                 y,
             }),
+            point_labels: None,
         }))
     }
 
@@ -3488,5 +3578,33 @@ mod break_tests {
             (0, 7, Some(exodus_model::Rgba(1, 2, 3, 255)), Some(true))
         );
         assert!(super::point_style(&b[..0x20]).is_none());
+        let mut with_lbl = vec![0u8; 0x149];
+        with_lbl[0x04] = 16;
+        with_lbl[0x0E] = 1;
+        with_lbl[0x106..0x10A].copy_from_slice(&[1, 0, 0, 0]);
+        with_lbl[0x148] = 0x15;
+        let (_, p, _) = super::point_style(&with_lbl).expect("label-flagged point");
+        assert_eq!(p.show_label, Some(true));
+        with_lbl[0x148] = 0x05;
+        let (_, p, _) = super::point_style(&with_lbl).expect("unflagged point");
+        assert_eq!(p.show_label, None);
+    }
+
+    #[test]
+    fn curve_point_labels_reads_binding_and_size() {
+        let mut buf = vec![0u8; 0x40];
+        buf[0x04..0x08].copy_from_slice(&[0x46, 0x11, 0x11, 0x11]);
+        buf[0x0C..0x10].copy_from_slice(&12u32.to_le_bytes());
+        buf[0x10..0x14].copy_from_slice(&1u32.to_le_bytes());
+        buf[0x14..0x18].copy_from_slice(&32u32.to_le_bytes());
+        buf[0x18..0x1C].copy_from_slice(&14u32.to_le_bytes());
+        buf[0x20..0x24].copy_from_slice(&[0x5F, 0x11, 0x11, 0x11]);
+        buf[0x30..0x34].copy_from_slice(&16u32.to_le_bytes());
+        assert_eq!(super::curve_point_labels(&buf), Some((14, 16.0)));
+        buf[0x10..0x14].copy_from_slice(&0u32.to_le_bytes());
+        assert_eq!(super::curve_point_labels(&buf), None);
+        buf[0x10..0x14].copy_from_slice(&1u32.to_le_bytes());
+        buf[0x14..0x18].copy_from_slice(&1u32.to_le_bytes());
+        assert_eq!(super::curve_point_labels(&buf), None);
     }
 }

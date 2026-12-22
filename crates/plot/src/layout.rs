@@ -1644,6 +1644,7 @@ impl<'a> Ctx<'a> {
                 }
             }
         }
+        let mut pending_labels: Vec<Item> = Vec::new();
         for xs in &xm.segs {
             for ys in &ym.segs {
                 let cell = Cell {
@@ -1692,6 +1693,18 @@ impl<'a> Ctx<'a> {
                 }));
                 for (pi, plot) in layer.plots.iter().enumerate() {
                     if matches!(plot.kind, m::PlotKind::Scatter | m::PlotKind::LineSymbol) {
+                        if let Some(pl) = &plot.point_labels {
+                            self.collect_point_labels(
+                                li,
+                                pi,
+                                plot,
+                                pl,
+                                &cell,
+                                &prepared[pi],
+                                &frame,
+                                &mut pending_labels,
+                            );
+                        }
                         let centers = symbol_centers(&cell, &prepared[pi]);
                         // Points with a colour of their own are drawn after the plot's.
                         let (own, plain): (Vec<_>, Vec<_>) =
@@ -1726,6 +1739,7 @@ impl<'a> Ctx<'a> {
             }
         }
         self.axes(li, layer, &frame, &xm, &ym, grid_slot)?;
+        self.items.extend(pending_labels);
         if let Some(cs) = &layer.color_scale {
             self.color_scale(li, layer, cs, &frame);
         }
@@ -3050,8 +3064,178 @@ impl<'a> Ctx<'a> {
                 }
             }
             self.opposite_labels(li, name, axis, ol, opposite, map.length, &at);
+        } else if let Some(ot) = &axis.opposite_title
+            && !ot.text.is_empty()
+        {
+            self.opposite_title(li, name, axis, ot, opposite, map.length);
         }
         Ok(far)
+    }
+
+    /// A standalone title on the side opposite an axis (such as Origin's `XT` panel title above
+    /// a plot whose `XB` bottom axis already has its own title).
+    fn opposite_title(
+        &mut self,
+        li: usize,
+        name: &str,
+        axis: &m::Axis,
+        ot: &m::OppositeTitle,
+        side: &Side,
+        length: f64,
+    ) {
+        let context = format!("layer {li} {name} axis opposite title");
+        let size = if ot.size > 0.0 {
+            ot.size
+        } else if axis.title_size > 0.0 {
+            axis.title_size
+        } else {
+            TITLE_SIZE
+        };
+        let mut runs = self.rich(&ot.text, &Style::new(size, FontFamily::Sans, color(ot.color)), &context);
+        let out_len = if axis.opposite.shown
+            && matches!(axis.opposite.major, m::TickDir::Out | m::TickDir::Both)
+        {
+            tick_lengths(axis).0
+        } else {
+            0.0
+        };
+        let off = ot
+            .offset
+            .filter(|d| d.is_finite() && *d >= 0.0)
+            .unwrap_or(out_len + TITLE_GAP);
+        let c = side.at(length / 2.0, off);
+        let (at, page) = if side.horizontal {
+            (c.x, self.page.0)
+        } else {
+            (c.y, self.page.1)
+        };
+        if at.is_finite() && page.is_finite() {
+            let room = 2.0 * at.min(page - at) - 4.0;
+            fit_runs(self.metrics, &mut runs, room.max(0.0));
+        }
+        let (v, rotation) = match (side.horizontal, side.far) {
+            (true, true) => (VAlign::Bottom, 0.0),
+            (true, false) => (VAlign::Top, 0.0),
+            (false, true) => (VAlign::Top, 90.0),
+            (false, false) => (VAlign::Bottom, 90.0),
+        };
+        self.items.push(Item::Text {
+            at: c,
+            runs,
+            h: HAlign::Center,
+            v,
+            rotation,
+        });
+    }
+
+    /// Draws column-bound point labels beside scatter/line+symbol points, nudging each label
+    /// around its symbol to avoid overlapping other points or already-placed labels.
+    #[allow(clippy::too_many_arguments)]
+    fn collect_point_labels(
+        &mut self,
+        li: usize,
+        pi: usize,
+        plot: &m::Plot,
+        pl: &m::PointLabels,
+        cell: &Cell,
+        pd: &PlotData,
+        frame: &Frame,
+        out: &mut Vec<Item>,
+    ) {
+        let Some(texts) = self.data.texts(&pl.column) else {
+            return;
+        };
+        let own_colour = plot.style.symbol_color.unwrap_or(plot.style.color);
+        let size = if pl.size > 0.0 { pl.size } else { 12.0 };
+        let sym_r = effective_symbol_size(&plot.style) / 2.0;
+        let gap = sym_r + 2.5;
+        let context = format!("layer {li} plot {pi} point label");
+        let centers = symbol_centers(cell, pd);
+        let symbol_boxes: Vec<Rect> = centers
+            .iter()
+            .map(|(_, c)| Rect {
+                x: c.x - sym_r - 1.0,
+                y: c.y - sym_r - 1.0,
+                width: 2.0 * (sym_r + 1.0),
+                height: 2.0 * (sym_r + 1.0),
+            })
+            .collect();
+        let masked_set: std::collections::HashSet<usize> =
+            pd.masked.iter().map(|&(row, _, _)| row).collect();
+        let mut placed: Vec<Rect> = Vec::new();
+        let overlap = |a: &Rect, b: &Rect| -> f64 {
+            let x = (a.x + a.width).min(b.x + b.width) - a.x.max(b.x);
+            let y = (a.y + a.height).min(b.y + b.height) - a.y.max(b.y);
+            if x > 0.0 && y > 0.0 { x * y } else { 0.0 }
+        };
+        let frect = Rect {
+            x: frame.x,
+            y: frame.y,
+            width: frame.w,
+            height: frame.h,
+        };
+        for (row, c) in &centers {
+            let ps = point_style(plot, *row);
+            if pl.per_point_only && ps.and_then(|s| s.show_label) != Some(true) {
+                continue;
+            }
+            let Some(raw) = texts.get(*row) else {
+                continue;
+            };
+            let text = raw.trim();
+            if text.is_empty() {
+                continue;
+            }
+            let col = if masked_set.contains(row) {
+                MASKED
+            } else {
+                color(ps.and_then(|s| s.color).unwrap_or(own_colour))
+            };
+            let runs = self.rich(text, &Style::new(size, FontFamily::Sans, col), &context);
+            let w = runs_width(self.metrics, &runs).max(1.0);
+            let h = runs_height(self.metrics, &runs).max(1.0);
+            let d = gap * 0.75;
+            let cands = [
+                (pt(c.x + gap, c.y), HAlign::Left, VAlign::Middle, c.x + gap, c.y - h / 2.0),
+                (pt(c.x - gap, c.y), HAlign::Right, VAlign::Middle, c.x - gap - w, c.y - h / 2.0),
+                (pt(c.x, c.y - gap), HAlign::Center, VAlign::Bottom, c.x - w / 2.0, c.y - gap - h),
+                (pt(c.x, c.y + gap), HAlign::Center, VAlign::Top, c.x - w / 2.0, c.y + gap),
+                (pt(c.x + d, c.y - d), HAlign::Left, VAlign::Bottom, c.x + d, c.y - d - h),
+                (pt(c.x - d, c.y - d), HAlign::Right, VAlign::Bottom, c.x - d - w, c.y - d - h),
+                (pt(c.x + d, c.y + d), HAlign::Left, VAlign::Top, c.x + d, c.y + d),
+                (pt(c.x - d, c.y + d), HAlign::Right, VAlign::Top, c.x - d - w, c.y + d),
+            ];
+            let mut best = (f64::INFINITY, 0usize, Rect { x: 0.0, y: 0.0, width: w, height: h });
+            for (ci, &(_, _, _, rx, ry)) in cands.iter().enumerate() {
+                let r = Rect { x: rx, y: ry, width: w, height: h };
+                let mut score = ci as f64 * 0.1;
+                if r.x < frect.x
+                    || r.y < frect.y
+                    || r.x + r.width > frect.x + frect.width
+                    || r.y + r.height > frect.y + frect.height
+                {
+                    score += 1000.0;
+                }
+                for p in &placed {
+                    score += overlap(&r, p) * 10.0;
+                }
+                for s in &symbol_boxes {
+                    score += overlap(&r, s) * 4.0;
+                }
+                if score < best.0 {
+                    best = (score, ci, r);
+                }
+            }
+            let (at, h_align, v_align, _, _) = cands[best.1];
+            placed.push(best.2);
+            out.push(Item::Text {
+                at,
+                runs,
+                h: h_align,
+                v: v_align,
+                rotation: 0.0,
+            });
+        }
     }
 
     /// The tick labels of an axis's opposite side, `at` (position along the axis, value of the
